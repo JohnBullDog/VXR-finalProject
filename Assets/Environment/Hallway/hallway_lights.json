@@ -1,0 +1,94 @@
+{
+  "fps": 30,
+  "lights": [
+    {
+      "name": "LM_Area.004",
+      "type": "AREA",
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "power_w": 67.5,
+      "size": [
+        1.000117301940918,
+        1.000117301940918
+      ],
+      "flicker": false
+    },
+    {
+      "name": "LM_Area.005",
+      "type": "AREA",
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "power_w": 6.0,
+      "size": [
+        1.0,
+        1.0
+      ],
+      "flicker": false
+    },
+    {
+      "name": "LM_Area.003",
+      "type": "AREA",
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "power_w": 6.0,
+      "size": [
+        1.0,
+        1.0
+      ],
+      "flicker": false
+    },
+    {
+      "name": "LM_Area.001",
+      "type": "AREA",
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "power_w": 27.399999618530273,
+      "size": [
+        1.000117301940918,
+        1.000117301940918
+      ],
+      "flicker": false
+    },
+    {
+      "name": "LM_Area.002",
+      "type": "AREA",
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "power_w": 27.399999618530273,
+      "size": [
+        1.000117301940918,
+        1.000117301940918
+      ],
+      "flicker": true
+    },
+    {
+      "name": "FX_PassingLight_Root",
+      "type": "SPOT",
+      "color": [
+        1.0,
+        0.8799999952316284,
+        0.699999988079071
+      ],
+      "power_w": 4000.0,
+      "spot_angle_deg": 69.99999967119774,
+      "spot_blend": 0.3499999940395355,
+      "radius": 0.05000000074505806,
+      "animated": true
+    }
+  ]
+}
