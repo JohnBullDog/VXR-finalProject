@@ -14,6 +14,7 @@
 | **Atmosphere** | Dust emitters (ceiling, lamp columns) and low floor-fog wisps. |
 | **Record Player Socket** | Snap socket on the turntable platter + `RecordPlayer` (spins records, fires their events). |
 | **Record Effects** | Example effects the records trigger. |
+| **Computer Screen** (child of `Hallway/BM86_Portable.001`) | Video screen on the desk computer: `VideoScreen` + VideoPlayer → render texture, 3D audio, point & select to step through the clips. See [video screen](video-screen.md). |
 | **Kill Box** | `OutOfBoundsGuard`: respawns the player at the start if they fall under the map or leave the building. |
 | **Quest Performance** | Sets foveated rendering and the 72 fps target at runtime. |
 

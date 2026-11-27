@@ -170,7 +170,31 @@ namespace VXR.EditorTools
                     Shoot($"pass_hall_{pct}", new Vector3(-0.9f, 0.65f, 1.6f), new Vector3(5, 0, 0));
                 }
             }
-            if (flicker != null) flicker.intensity = peak;            Object.DestroyImmediate(camGo);
+            if (flicker != null) flicker.intensity = peak;
+
+            // Computer screen: off, and showing a still frame from a clip (VideoPlayer doesn't run in edit mode)
+            var vs = Object.FindFirstObjectByType<VXR.VideoScreen>();
+            if (vs != null && vs.screen != null)
+            {
+                var sr = vs.screen;
+                var keep = sr.sharedMaterial;
+                var compPos = sr.transform.position - sr.transform.forward * 0.55f + Vector3.up * 0.12f;
+                var compRot = Quaternion.LookRotation(sr.transform.position - compPos).eulerAngles;
+                cam.fieldOfView = 60;
+                var off = new Material(keep); off.SetColor("_BaseColor", vs.offColor); sr.sharedMaterial = off;
+                Shoot("computer_off", compPos, compRot);
+                if (File.Exists("Logs/screen_test_frame.png"))
+                {
+                    var frame = new Texture2D(2, 2); frame.LoadImage(File.ReadAllBytes("Logs/screen_test_frame.png"));
+                    var on = new Material(keep); on.SetTexture("_BaseMap", frame); on.SetColor("_BaseColor", Color.white);
+                    sr.sharedMaterial = on;
+                    Shoot("computer_on", compPos, compRot);
+                    cam.fieldOfView = 80;
+                    Shoot("bench_screen_on", benchPos, benchRot);
+                }
+                sr.sharedMaterial = keep;
+                cam.fieldOfView = 90;
+            }            Object.DestroyImmediate(camGo);
 
             var hall = GameObject.Find("Hallway");
             var rends = hall.GetComponentsInChildren<Renderer>(true);

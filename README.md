@@ -33,6 +33,7 @@ If anything looks off, run **VXR > Configure For Quest**.
 | Move / turn | thumbsticks (continuous move, snap turn) |
 | Pick up a record | grip button while touching or pointing at it |
 | Play a record | drop it onto the turntable (it snaps on and spins) |
+| Computer screen | point at it and press the trigger: off → video 1 → video 2 → off |
 
 If you fall under the map or leave the building, you're put back at the hall entrance.
 
@@ -45,6 +46,7 @@ If you fall under the map or leave the building, you're put back at the hall ent
 | [Blender pipeline](docs/blender-pipeline.md) | Exporting the hallway and the street from Blender |
 | [Lighting & atmosphere](docs/lighting-and-atmosphere.md) | Baked lighting, the flicker, the passing truck, moonlight, fog, dust, sky |
 | [Records & events](docs/records-and-events.md) | How the record player works and how to add your own records/events |
+| [Video screen](docs/video-screen.md) | The desk computer's screen: playing, adding videos, scripting it |
 | [Quest performance](docs/quest-performance.md) | Budgets, settings, what to turn off if the frame rate dips |
 | [Troubleshooting](docs/troubleshooting.md) | Known gotchas and how they were solved |
 

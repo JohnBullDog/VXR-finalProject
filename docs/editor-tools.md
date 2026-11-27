@@ -13,6 +13,7 @@ a setting. Everything is under the **VXR** menu.
 | **Place Street Outside** | `HallwayStreet.cs` | Places `Street.fbx` with the road along the window wall, hides pieces behind the hallway, adds the moonlight and night sky, sets the VR camera clip range. |
 | **Regenerate Night Sky** | `NightSky.cs` | Re-generates the night-sky texture (stars, milky way, moon matching the moonlight). |
 | **Set Up Records** | `HallwayRecords.cs` | Makes the records grabbable, builds the turntable socket, wires each record's events. |
+| **Set Up Computer Screen** | `HallwayVideo.cs` | Builds the video screen on the desk computer and loads every clip in `Assets/Videos/`. Also run by **Set Up Baked Lighting**. |
 | **Render Preview Images** | `HallwayPreview.cs` | Renders still previews to `Logs/vxr_preview_*.png` (hall, bench, window, truck, sky). |
 
 ## Typical workflows

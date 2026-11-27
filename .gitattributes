@@ -22,3 +22,5 @@
 *.meta text eol=lf
 *.controller text eol=lf
 *.mat text eol=lf
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+*.mov filter=lfs diff=lfs merge=lfs -text

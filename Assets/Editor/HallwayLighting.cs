@@ -123,6 +123,7 @@ namespace VXR.EditorTools
             AddPerformanceComponent();
             Note(HallwayAtmosphere.ApplyToActiveScene());
             Note(HallwayRecords.Setup(hallway));   // after the static flags, so the records stay movable
+            Note(HallwayVideo.Setup());
         }
 
         static void SetStaticFlags(GameObject hallway)
