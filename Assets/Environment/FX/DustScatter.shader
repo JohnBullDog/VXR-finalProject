@@ -27,8 +27,7 @@ Shader "VXR/DustScatter"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_fog
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP            #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"

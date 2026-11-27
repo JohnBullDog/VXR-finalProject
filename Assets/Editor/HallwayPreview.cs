@@ -75,6 +75,34 @@ namespace VXR.EditorTools
                     passing.Place(pct / 100f);
                     Shoot($"pass_bench_{pct}", benchPos, benchRot);
                 }
+                // Window-frame shadow: same shots with the frame on and off
+                var frame = passing.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name == "WindowFrameShadow");
+                void FramePair(string name, Vector3 pos, Vector3 rot)
+                {
+                    Shoot(name + "_frame", pos, rot);
+                    if (frame != null) { frame.enabled = false; Shoot(name + "_noframe", pos, rot); frame.enabled = true; }
+                }
+                cam.fieldOfView = 100;
+                passing.Place(0.44f);
+                FramePair("wall", new Vector3(-1.5f, 0.6f, 14f), new Vector3(10, 90, 0));
+                {   // close-range: light 3.5 m from the right wall, aimed straight at it
+                    var lt = passing.spot.transform;
+                    var keepPos = passing.transform.position; var keepRot = lt.rotation;
+                    passing.transform.position = new Vector3(-1.3f, 0.8f, 14f);
+                    lt.rotation = Quaternion.LookRotation(Vector3.right);
+                    passing.spot.intensity = passing.peakIntensity * 0.3f;
+                    FramePair("close", new Vector3(-2.2f, 0.9f, 14f), new Vector3(0, 90, 0));
+                    passing.transform.position = keepPos; lt.rotation = keepRot;
+                }
+                cam.fieldOfView = 80;
+                passing.Place(0.25f);
+                FramePair("bench", benchPos, benchRot);
+                // looking down at the table as the car light sweeps past (realtime shadows of desk items / character)
+                foreach (var pct in new[] { 18, 22, 26, 30 })
+                {
+                    passing.Place(pct / 100f);
+                    Shoot($"pass_table_{pct}", new Vector3(0.6f, 1.4f, 21.3f), new Vector3(38, -12, 0));
+                }
                 cam.fieldOfView = 90;
                 foreach (var pct in new[] { 45, 65 })
                 {
