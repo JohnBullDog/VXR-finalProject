@@ -110,6 +110,16 @@ namespace VXR.EditorTools
                 passing.spot.enabled = false;
                 Shoot("street_window_dark", winPos, winRot);
                 Shoot("window_glass_close", new Vector3(-3.9f, 0.9f, 8.4f), new Vector3(0, -90, 0));
+                {   // rain on the glass, very close, with the headlight just outside (glints) and without
+                    var keepP = passing.transform.position; var keepR = passing.spot.transform.rotation; float keepI = passing.spot.intensity;
+                    passing.transform.position = new Vector3(-6.4f, 0.6f, 9.6f);
+                    passing.spot.transform.rotation = Quaternion.LookRotation(new Vector3(0.9f, 0.05f, -0.4f));
+                    passing.spot.intensity = passing.peakIntensity * 0.5f; passing.spot.enabled = true;
+                    Shoot("rain_glass_lit", new Vector3(-4.0f, 0.9f, 8.6f), new Vector3(2, -100, 0));
+                    passing.spot.enabled = false;
+                    Shoot("rain_glass_dark", new Vector3(-4.0f, 0.9f, 8.6f), new Vector3(2, -100, 0));
+                    passing.transform.position = keepP; passing.spot.transform.rotation = keepR; passing.spot.intensity = keepI;
+                }
                 {   // debug: fog off + grey ambient, only to check where the street sits
                     bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight;
                     RenderSettings.fog = false; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);

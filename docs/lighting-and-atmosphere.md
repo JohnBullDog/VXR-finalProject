@@ -45,8 +45,13 @@ Glass panes never cast shadows. List: `AddCarShadowCasters` in `HallwayLighting.
 ## Windows
 
 The window-wall textures have the openings in their alpha, so the window materials (`Cutout_Window_*`) use alpha
-clipping: the openings are real holes. The glass (`Fixed_Glass*`) uses the original grime maps rebuilt as a dirty,
-semi-transparent film (`TexturesExtra/Glass_Grime.png`, `Glass_01_Grime.png`).
+clipping: the openings are real holes. The glass (`Fixed_Glass*`) uses the **`VXR/RainGlass`** shader
+(`Environment/FX/RainGlass.shader`): rain on a dirty window, fully procedural and endlessly looping —
+beaded drops that appear and evaporate, running drops that slide down in bursts and wipe clean streaks through the
+grime, and glints when the truck's headlight is on them. The grime film is the original grime maps rebuilt
+(`TexturesExtra/Glass_Grime.png`, `Glass_01_Grime.png`). Drop sizes are in real centimetres (world space), so every
+window matches. Material knobs: `Drop Opacity`, `Beaded Drops Amount`, `Running Drop Speed`, `Trails Wipe Grime`,
+`Glint Strength`, `Light On Grime`. The glass casts no shadows, so the truck light passes through.
 
 ## Atmosphere
 
@@ -56,6 +61,11 @@ semi-transparent film (`TexturesExtra/Glass_Grime.png`, `Glass_01_Grime.png`).
   darkness. Tweak on `Environment/FX/Dust.mat` (`Realtime Light Scale`, `Baked Light Scale`).
 - **Floor fog wisps:** ~30 large faint patches; the most GPU-expensive effect — disable `Atmosphere/Floor Fog *`
   first if needed.
+- **Outside fog:** three drifting mist sheets between the windows and the buildings (`Outside Fog`, shader
+  `VXR/FogSheet`), so the buildings read as silhouettes with no detail. Opacities 0.42 / 0.62 / 0.72 (near → far),
+  mist colour and headlight glow are constants at the top of the fog section in `HallwayStreet.cs`
+  (`FogLayers`, `MistColor`, `FogHeadlightGlow`); re-run **VXR > Place Street Outside** after changing them.
+  The interior fog is separate and stays light.
 - **Night sky:** generated panoramic skybox (`Environment/FX/night_sky.png`), moon placed where the moonlight comes
   from. Background only (doesn't light the scene). **VXR > Regenerate Night Sky**.
 

@@ -374,16 +374,21 @@ namespace VXR.EditorTools
                     }
                     else if (m.name.Contains("Glass"))
                     {
-                        // dirty-glass look from the original grime maps (the FBX import dropped them):
-                        // semi-opaque film, clean streaks stay see-through
+                        // rain on dirty glass: VXR/RainGlass (procedural drops + running trails that wipe the grime),
+                        // with the original grime maps (dropped by the FBX import) as the dirty film
                         var grime = AssetDatabase.LoadAssetAtPath<Texture2D>(Env + (m.name.Contains("Glass_01") ? "TexturesExtra/Glass_01_Grime.png" : "TexturesExtra/Glass_Grime.png"));
+                        var rain = Shader.Find("VXR/RainGlass");
+                        if (rain != null) m.shader = rain;
+                        else Note("VXR/RainGlass shader not found");
                         if (grime != null && m.HasProperty("_BaseMap"))
                         {
                             m.SetTexture("_BaseMap", grime);
                             m.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1f));   // alpha comes from the texture
-                            m.SetFloat("_Smoothness", 0.6f);
                         }
                         else Note("glass grime texture missing for " + m.name);
+                        m.renderQueue = (int)RenderQueue.Transparent;
+                        if (m.HasProperty("_LightScale")) m.SetFloat("_LightScale", 0.2f);      // headlight on the grime
+                        if (m.HasProperty("_DropOpacity")) m.SetFloat("_DropOpacity", 0.4f);
                         // glass lets the car light through
                         // URP Lit re-derives the ShadowCaster pass from _CastShadows on validation, so set both
                         if (m.HasProperty("_CastShadows")) m.SetFloat("_CastShadows", 0f);

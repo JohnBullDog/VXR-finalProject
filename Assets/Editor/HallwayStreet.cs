@@ -103,6 +103,98 @@ namespace VXR.EditorTools
             return $"VR camera clip set to {VRNearClip}/{VRFarClip} on: {string.Join(", ", cams.Select(c => c.name))}";
         }
 
+        // ---- Thick fog outside only: layered mist sheets between the windows and the buildings across the road.
+        // Buildings read as silhouettes against the moonlit mist; details are lost. The truck's headlight glows in it.
+        const string FogMatPath = "Assets/Environment/FX/OutsideFog.mat";
+        const string FogNoisePath = "Assets/Environment/FX/fog_noise.png";
+        static readonly Color MistColor = new Color(0.16f, 0.18f, 0.22f);
+        // (x position, opacity): near the window (lighter, so the truck still reads), behind the truck lane, at the buildings
+        static readonly (float x, float alpha)[] FogLayers = { (-6.7f, 0.42f), (-9.0f, 0.62f), (-10.95f, 0.72f) };
+        const float FogHeadlightGlow = 0.08f;
+        const float FogZMin = -10f, FogZMax = 42f, FogYMin = -1.15f, FogHeight = 18f;
+
+        static string AddOutsideFog()
+        {
+            var old = GameObject.Find("Outside Fog");
+            if (old) Object.DestroyImmediate(old);
+            var root = new GameObject("Outside Fog").transform;
+
+            var noise = FogNoise();
+            var shader = Shader.Find("VXR/FogSheet");
+            if (shader == null) return "fog: VXR/FogSheet shader not found";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(FogMatPath);
+            if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, FogMatPath); }
+            mat.shader = shader;
+            mat.SetTexture("_NoiseTex", noise);
+            mat.SetVector("_SheetSize", new Vector4(FogZMax - FogZMin, FogHeight, 0, 0));
+            mat.SetColor("_Color", new Color(MistColor.r, MistColor.g, MistColor.b, 0.45f));
+            mat.SetFloat("_LightScale", FogHeadlightGlow);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+
+            int i = 0;
+            foreach (var (x, alpha) in FogLayers)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = $"Fog Layer {++i}";
+                Object.DestroyImmediate(q.GetComponent<MeshCollider>());
+                q.transform.SetParent(root, false);
+                // quad faces -Z; turned 90 degrees it spans Z (along the road) and Y (height), UV.x = along the road
+                q.transform.SetPositionAndRotation(new Vector3(x, FogYMin + FogHeight / 2f, (FogZMin + FogZMax) / 2f), Quaternion.Euler(0f, 90f, 0f));
+                q.transform.localScale = new Vector3(FogZMax - FogZMin, FogHeight, 1f);
+                var r = q.GetComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                var mpb = new MaterialPropertyBlock();
+                mpb.SetColor("_Color", new Color(MistColor.r, MistColor.g, MistColor.b, alpha));
+                // offset the noise per layer so they don't line up
+                mpb.SetVector("_ScrollSpeed", new Vector4(0.25f + 0.12f * i, 0.04f * (i % 2 == 0 ? 1 : -1), 0, 0));
+                r.SetPropertyBlock(mpb);
+                GameObjectUtility.SetStaticEditorFlags(q, 0);
+            }
+            return $"outside fog: {FogLayers.Length} mist layers at x {string.Join(", ", FogLayers.Select(l => l.x.ToString("F1")))}";
+        }
+
+        /// <summary>Tileable 3-octave noise (256x256) for the fog sheets.</summary>
+        static Texture2D FogNoise()
+        {
+            if (!System.IO.File.Exists(FogNoisePath))
+            {
+                const int S = 256;
+                var t = new Texture2D(S, S, TextureFormat.RGBA32, false);
+                float Tile(float x, float y, float f, float ox, float oy)
+                {
+                    // seamless: blend four offset samples of Perlin noise over one period
+                    float w = S, h = S;
+                    float a = Mathf.PerlinNoise(ox + x * f, oy + y * f);
+                    float b = Mathf.PerlinNoise(ox + (x - w) * f, oy + y * f);
+                    float c = Mathf.PerlinNoise(ox + x * f, oy + (y - h) * f);
+                    float d = Mathf.PerlinNoise(ox + (x - w) * f, oy + (y - h) * f);
+                    return (a * (w - x) * (h - y) + b * x * (h - y) + c * (w - x) * y + d * x * y) / (w * h);
+                }
+                for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float v = Tile(x, y, 4f / S, 3.1f, 7.7f) * 0.55f + Tile(x, y, 8f / S, 11.3f, 2.9f) * 0.3f + Tile(x, y, 16f / S, 5.5f, 13.1f) * 0.15f;
+                    v = Mathf.Clamp01((v - 0.25f) / 0.5f);
+                    t.SetPixel(x, y, new Color(v, v, v, 1f));
+                }
+                System.IO.File.WriteAllBytes(FogNoisePath, t.EncodeToPNG());
+                Object.DestroyImmediate(t);
+                AssetDatabase.ImportAsset(FogNoisePath);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(FogNoisePath);
+                ti.wrapMode = TextureWrapMode.Repeat;
+                ti.sRGBTexture = false;
+                ti.mipmapEnabled = true;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(FogNoisePath);
+        }
+
         public static string PlaceInActiveScene()
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(StreetFbx);
@@ -143,7 +235,8 @@ namespace VXR.EditorTools
             foreach (var r in street.GetComponentsInChildren<MeshRenderer>(true))
                 r.renderingLayerMask = 1u | (1u << MoonLayer);
             AddMoonlight();
-            string sky = NightSky.Apply(NightSky.HallwayStreetMoonDirection());
+            string fog = AddOutsideFog();
+            string sky = NightSky.Apply(NightSky.HallwayStreetMoonDirection()) + "\n" + fog;
             string cams = SetVRCameraClip() + "\n" + sky;
 
             var all = street.GetComponentsInChildren<Renderer>().Select(r => r.bounds).ToArray();
