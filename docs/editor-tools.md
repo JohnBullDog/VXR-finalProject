@@ -1,0 +1,50 @@
+# VXR editor tools
+
+All scene building is scripted (`Assets/Editor/`), so the scene can be rebuilt after changing the Blender source or
+a setting. Everything is under the **VXR** menu.
+
+| Menu item | Script | What it does |
+|---|---|---|
+| **Set Up Hallway Scene** | `HallwaySetup.cs` | Builds `Hallway.unity` from scratch: instantiates the hallway FBX, colliders, teleport floors, material fixes, the silhouette FX, the XR rig at `PLAYER_START`, then runs the lighting setup. **Replaces the scene** — manual edits in the scene are lost. |
+| **Configure For Quest** | `HallwaySetup.cs` | Android target, IL2CPP/ARM64, API 32+, Vulkan, Linear, ASTC; OpenXR loader + Meta Quest feature + Touch controller profiles. |
+| **Set Up Baked Lighting** | `HallwayLighting.cs` | Static flags, lights, light/reflection probes, Quest URP settings, window cut-outs + dirty glass, the passing truck, car-light shadow casters, kill box, fog & dust, records. Does not bake. |
+| **Bake Lighting** | `HallwayLighting.cs` | Bakes lightmaps (Progressive GPU; ~20 s–2 min). |
+| **Set Up Fog And Dust** | `HallwayAtmosphere.cs` | Fog settings, dust emitters, floor fog wisps. |
+| **Place Street Outside** | `HallwayStreet.cs` | Places `Street.fbx` with the road along the window wall, hides pieces behind the hallway, adds the moonlight and night sky, sets the VR camera clip range. |
+| **Regenerate Night Sky** | `NightSky.cs` | Re-generates the night-sky texture (stars, milky way, moon matching the moonlight). |
+| **Set Up Records** | `HallwayRecords.cs` | Makes the records grabbable, builds the turntable socket, wires each record's events. |
+| **Render Preview Images** | `HallwayPreview.cs` | Renders still previews to `Logs/vxr_preview_*.png` (hall, bench, window, truck, sky). |
+
+## Typical workflows
+
+**Changed something in Blender (hallway):**
+1. In Blender, run `BlenderSource/export_for_unity.py` (see [Blender pipeline](blender-pipeline.md)).
+2. **VXR > Set Up Hallway Scene** (or, if only materials/lights changed, **Set Up Baked Lighting**).
+3. **VXR > Place Street Outside**, then **VXR > Bake Lighting**.
+
+**Changed the street in Blender:** run `BlenderSource/export_street.py`; Unity reimports `Street.fbx` and the scene
+updates in place. Run **Place Street Outside** if objects were added/removed.
+
+**Tweaked a lighting constant** (top of `HallwayLighting.cs`): **Set Up Baked Lighting**, then **Bake Lighting**.
+
+## Batch mode (no Editor window)
+
+Unity must be **closed** (a project can only be open once). Example:
+
+```
+"C:\Program Files\Unity\Hub\Editor\6000.3.25f1\Editor\Unity.exe" -batchmode -projectPath . -buildTarget Android ^
+  -executeMethod VXR.EditorTools.HallwayLighting.SetupAndBakeBatch -logFile Logs/bake.log
+```
+
+| Entry point | Does | Report |
+|---|---|---|
+| `VXR.EditorTools.HallwaySetup.RunAllBatch` | Configure for Quest + set up the scene | `Logs/vxr_setup_report.json` |
+| `VXR.EditorTools.HallwayStreet.PlaceBatch` | Place the street | `Logs/vxr_street_report.txt` |
+| `VXR.EditorTools.HallwayLighting.SetupAndBakeBatch` | Lighting setup + bake | `Logs/vxr_lighting_report.txt` |
+| `VXR.EditorTools.HallwayPreview.CaptureBatch` | Preview renders (needs graphics: no `-nographics`) | `Logs/vxr_preview_*.png` |
+| `VXR.EditorTools.HallwayLighting.KillBoxTestBatch` | Drops the rig out of bounds, checks the respawn | `Logs/vxr_killbox_test.txt` |
+| `VXR.EditorTools.HallwayRecords.TestBatch` | Plays every record, checks its effect; 3 s physics settle test | `Logs/vxr_records_test.txt` |
+
+Recommended order for a full rebuild: `RunAllBatch` → `PlaceBatch` → `SetupAndBakeBatch`.
+
+`Logs/` is git-ignored.
