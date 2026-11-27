@@ -22,7 +22,7 @@ namespace VXR.EditorTools
 
         // Fog: exp-squared, near black so distant parts of the hall fade into darkness
         static readonly Color FogColor = new Color(0.012f, 0.014f, 0.018f);
-        const float FogDensity = 0.06f;
+        const float FogDensity = 0.04f;   // thin enough that the street's buildings read faintly through the windows
 
         // Dust
         const float DustPerSquareMetrePerSecond = 0.22f;   // general dust (seen in flicker / car light)

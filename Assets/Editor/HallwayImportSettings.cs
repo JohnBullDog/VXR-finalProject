@@ -13,7 +13,9 @@ namespace VXR.EditorTools
         const string Root = "Assets/Environment/Hallway/";
         const int QuestMaxTexture = 2048;
 
-        static bool InHallway(string path) => path.Replace('\\', '/').StartsWith(Root);
+        const string StreetRoot = "Assets/Environment/Street/";
+        static bool InHallway(string path) { var p = path.Replace('\\', '/'); return p.StartsWith(Root) || p.StartsWith(StreetRoot); }
+        static bool InStreet(string path) => path.Replace('\\', '/').StartsWith(StreetRoot);
         static bool IsFx(string path) => System.IO.Path.GetFileName(path).StartsWith("FX_");
 
         void OnPreprocessModel()
@@ -44,8 +46,8 @@ namespace VXR.EditorTools
             {
                 mi.importAnimation = false;
                 mi.animationType = ModelImporterAnimationType.None;
-                // UV2 for baked lightmaps
-                mi.generateSecondaryUV = true;
+                // UV2 for baked lightmaps (the street outside isn't lightmapped)
+                mi.generateSecondaryUV = !InStreet(assetPath);
                 mi.secondaryUVHardAngle = 88f;
                 mi.secondaryUVPackMargin = 4f;
                 mi.secondaryUVAngleDistortion = 8f;

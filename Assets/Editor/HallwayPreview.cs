@@ -97,6 +97,30 @@ namespace VXR.EditorTools
                 cam.fieldOfView = 80;
                 passing.Place(0.25f);
                 FramePair("bench", benchPos, benchRot);
+                // in the hall, as the car passes the first window: light should only come in through the openings
+                cam.fieldOfView = 100;
+                foreach (var pct in new[] { 56, 62, 68 })
+                {
+                    passing.Place(pct / 100f);
+                    Shoot($"pass_window_{pct}", new Vector3(-0.6f, 0.9f, 5.5f), new Vector3(18, 25, 0));
+                }
+                // looking out through the first window at the street
+                var winPos = new Vector3(-3.0f, 0.7f, 8.6f); var winRot = new Vector3(2, -90, 0);
+                passing.spot.enabled = false;
+                Shoot("street_window_dark", winPos, winRot);
+                {   // debug: fog off + grey ambient, only to check where the street sits
+                    bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight;
+                    RenderSettings.fog = false; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);
+                    Shoot("street_window_debuglit", winPos, winRot);
+                    RenderSettings.fog = fog; RenderSettings.ambientLight = amb;
+                }
+                passing.spot.enabled = true;
+                foreach (var pct in new[] { 55, 63 })
+                {
+                    passing.Place(pct / 100f);
+                    Shoot($"street_window_car_{pct}", winPos, winRot);
+                }
+                cam.fieldOfView = 80;
                 // looking down at the table as the car light sweeps past (realtime shadows of desk items / character)
                 foreach (var pct in new[] { 18, 22, 26, 30 })
                 {

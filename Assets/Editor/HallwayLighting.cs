@@ -234,6 +234,7 @@ namespace VXR.EditorTools
                 bl.bounceIntensity = 1f;
             }
 
+            MakeWindowsCutout(hallway);
             BuildPassingLight(lf.lights.FirstOrDefault(l => l.animated));
             AddCarShadowCasters(hallway);
             Note("lights: " + string.Join(", ", lightsRoot.GetComponentsInChildren<Light>().Select(l => $"{l.name}({l.type},{l.lightmapBakeType},{l.intensity:F1})")));
@@ -258,9 +259,8 @@ namespace VXR.EditorTools
             spot.innerSpotAngle = 50f;
             spot.range = 16f;
             spot.intensity = PassingIntensity;
-            // Real moving window-bar shadows, cheaply: a small window-frame mesh rides in front of the light and is the
-            // ONLY thing that casts this light's shadow (custom shadow rendering layer). Nothing else in the scene
-            // casts realtime shadows, so the shadow map holds one tiny mesh.
+            // Real shadows from a hand-picked set of casters (custom shadow rendering layer): the car-side wall with its
+            // real window openings, the characters, and the table with what's on it. Nothing else casts realtime shadows.
             spot.shadows = LightShadows.Hard;
             spot.shadowResolution = LightShadowResolution.Medium;   // 512 px tier
             spot.shadowNearPlane = 0.1f;
@@ -270,8 +270,10 @@ namespace VXR.EditorTools
             if (lightData == null) lightData = spot.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
             lightData.renderingLayers = RenderingLayerMask.defaultRenderingLayerMask;     // lights everything as before
             lightData.customShadowLayers = true;
-            lightData.shadowRenderingLayers = (uint)(1 << WindowFrameLayer);           // ...but only the frame casts
-            BuildWindowFrame(spotGo.transform);
+            lightData.shadowRenderingLayers = (uint)(1 << WindowFrameLayer);           // ...but only chosen objects cast
+            // the old frame mesh that rode along with the light is gone: the real windows shape the light now
+            foreach (var old in new[] { FrameMeshPath, FrameMatPath })
+                if (AssetDatabase.LoadMainAssetAtPath(old) != null) AssetDatabase.DeleteAsset(old);
 
             var loop = root.AddComponent<VXR.PassingLightLoop>();
             loop.spot = spot;
@@ -284,14 +286,74 @@ namespace VXR.EditorTools
             loop.castShadows = true;
             loop.peakIntensity = PassingIntensity;
             loop.Place(0f);
-            Note($"passing light: script loop {loop.TravelSeconds:F1}s pass + {loop.pauseSeconds:F1}s pause, no shadows");
+            Note($"passing light: script loop {loop.TravelSeconds:F1}s pass + {loop.pauseSeconds:F1}s pause, realtime shadows from chosen casters");
+        }
+
+        // ------------------------------------------------------------------ real window openings
+
+        /// <summary>
+        /// The window wall pieces' textures already have the window openings in their alpha. Switch those materials to
+        /// alpha cut-out so the openings are real holes (light passes, frames and wall cast accurate shadows), and stop
+        /// the glass panes from casting shadows.
+        /// </summary>
+        static void MakeWindowsCutout(GameObject hallway)
+        {
+            const string dir = Env + "Materials/";
+            Directory.CreateDirectory(dir);
+            var made = new Dictionary<Material, Material>();
+            int windows = 0, glass = 0;
+            foreach (var r in hallway.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null) continue;
+                    if (m.name.StartsWith("Window_0") && !m.name.StartsWith("Cutout_"))
+                    {
+                        if (!made.TryGetValue(m, out var cut))
+                        {
+                            string path = dir + "Cutout_" + string.Concat(m.name.Split(Path.GetInvalidFileNameChars())) + ".mat";
+                            cut = AssetDatabase.LoadAssetAtPath<Material>(path);
+                            if (cut == null) { cut = new Material(m); AssetDatabase.CreateAsset(cut, path); }
+                            else cut.CopyPropertiesFromMaterial(m);
+                            cut.SetFloat("_AlphaClip", 1f);
+                            cut.SetFloat("_Cutoff", 0.5f);
+                            cut.EnableKeyword("_ALPHATEST_ON");
+                            cut.SetOverrideTag("RenderType", "TransparentCutout");
+                            cut.renderQueue = (int)RenderQueue.AlphaTest;
+                            cut.SetFloat("_Cull", 0f);          // see the frame edges from both sides
+                            cut.doubleSidedGI = true;
+                            EditorUtility.SetDirty(cut);
+                            made[m] = cut;
+                        }
+                        mats[i] = cut; changed = true; windows++;
+                    }
+                    else if (m.name.Contains("Glass"))
+                    {
+                        // glass lets the car light through
+                        // URP Lit re-derives the ShadowCaster pass from _CastShadows on validation, so set both
+                        if (m.HasProperty("_CastShadows")) m.SetFloat("_CastShadows", 0f);
+                        m.SetShaderPassEnabled("ShadowCaster", false);
+                        EditorUtility.SetDirty(m);
+                        glass++;
+                    }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+            AssetDatabase.SaveAssets();
+            Note($"window openings: {windows} window material slots set to alpha cut-out ({made.Count} materials); {glass} glass slots no longer cast shadows");
         }
 
         // ------------------------------------------------------------------ realtime casters for the car light
 
         // Objects that block the passing car light in realtime (besides the window frame):
         // the characters, the table, and whatever sits on the table.
-        static readonly string[] CarShadowCharacters = { "Character_Placeholder", "FX_Silhouette_Pedestrian" };
+        static readonly string[] CarShadowCharacters = { "Character_Placeholder", "FX_Silhouette_Pedestrian", "FX_Silhouette_Branches" };
+        // The car drives along -X outside the hall; everything tall in this slab is the car-side wall
+        // (solid wall pieces, pillars, and the window wall pieces whose openings now let light through).
+        const float CarWallMinX = -4.8f, CarWallMaxX = -3.9f, CarWallMinHeight = 2f;
         const string TableName = "Table";
 
         static void AddCarShadowCasters(GameObject hallway)
@@ -322,6 +384,12 @@ namespace VXR.EditorTools
             }
             else Note("table renderer '" + TableName + "' not found");
 
+            // the car-side wall: blocks the light everywhere except the window openings
+            var wall = all.Where(r => r.bounds.min.x > CarWallMinX && r.bounds.max.x < CarWallMaxX && r.bounds.size.y > CarWallMinHeight
+                                      && !r.name.StartsWith("Leafs") && !r.name.StartsWith("Branch")).ToList();
+            picked.AddRange(wall);
+            Note($"car-side wall casters ({wall.Count}): {string.Join(", ", wall.Select(r => r.name))}");
+
             foreach (var r in picked.Distinct())
             {
                 r.renderingLayerMask |= casterBit;          // keeps its normal lighting layer, adds the car-shadow layer
@@ -330,86 +398,12 @@ namespace VXR.EditorTools
             Note($"car-light shadow casters ({picked.Distinct().Count()}): {string.Join(", ", picked.Distinct().Select(r => r.name))}");
         }
 
-        // ------------------------------------------------------------------ window frame occluder
+        // ------------------------------------------------------------------ car-light shadow layer
 
-        const int WindowFrameLayer = 5;               // rendering layer used only by the frame
-        const float FrameDistance = 0.35f;            // metres in front of the light
-        const float HoleWidth = 0.21f, HoleHeight = 0.19f;   // window opening (sets the size of the lit patch)
-        const int FrameColumns = 3, FrameRows = 3;
-        const float BarWidth = 0.009f;                // mullion / transom thickness
-        const float PlateSize = 0.9f;                 // solid surround, bigger than the cone at FrameDistance
+        const int WindowFrameLayer = 5;   // rendering layer ("Light Layer 5") whose objects cast the car light's shadow
+        // assets from the old frame mesh that rode along with the light (deleted if still present)
         const string FrameMeshPath = "Assets/Environment/FX/WindowFrameOccluder.asset";
         const string FrameMatPath = "Assets/Environment/FX/WindowFrameOccluder.mat";
-
-        static void BuildWindowFrame(Transform spot)
-        {
-            var go = new GameObject("WindowFrameShadow");
-            go.transform.SetParent(spot, false);
-            go.transform.localPosition = new Vector3(0, 0, FrameDistance);
-            go.transform.localRotation = Quaternion.identity;
-            go.AddComponent<MeshFilter>().sharedMesh = WindowFrameMesh();
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = WindowFrameMaterial();
-            r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;   // invisible, only casts
-            r.receiveShadows = false;
-            r.renderingLayerMask = 1u << WindowFrameLayer;
-            r.lightProbeUsage = LightProbeUsage.Off;
-            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            GameObjectUtility.SetStaticEditorFlags(go, 0);           // moves with the car; never baked
-        }
-
-        static Mesh WindowFrameMesh()
-        {
-            var rects = new List<Rect>();
-            float hx = HoleWidth / 2, hy = HoleHeight / 2, px = PlateSize / 2;
-            // solid plate around the window opening
-            rects.Add(Rect.MinMaxRect(-px, hy, px, px));      // top
-            rects.Add(Rect.MinMaxRect(-px, -px, px, -hy));    // bottom
-            rects.Add(Rect.MinMaxRect(-px, -hy, -hx, hy));    // left
-            rects.Add(Rect.MinMaxRect(hx, -hy, px, hy));      // right
-            // mullions and transoms
-            for (int c = 1; c < FrameColumns; c++)
-            {
-                float x = -hx + HoleWidth * c / FrameColumns;
-                rects.Add(Rect.MinMaxRect(x - BarWidth / 2, -hy, x + BarWidth / 2, hy));
-            }
-            for (int rr = 1; rr < FrameRows; rr++)
-            {
-                float y = -hy + HoleHeight * rr / FrameRows;
-                rects.Add(Rect.MinMaxRect(-hx, y - BarWidth / 2, hx, y + BarWidth / 2));
-            }
-
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(FrameMeshPath);
-            bool isNew = mesh == null;
-            if (isNew) mesh = new Mesh { name = "WindowFrameOccluder" };
-            mesh.Clear();
-            var v = new List<Vector3>(); var t = new List<int>(); var n = new List<Vector3>();
-            foreach (var q in rects)
-            {
-                int i = v.Count;
-                v.Add(new Vector3(q.xMin, q.yMin, 0)); v.Add(new Vector3(q.xMax, q.yMin, 0));
-                v.Add(new Vector3(q.xMax, q.yMax, 0)); v.Add(new Vector3(q.xMin, q.yMax, 0));
-                for (int k = 0; k < 4; k++) n.Add(Vector3.back);
-                t.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
-            }
-            mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetTriangles(t, 0);
-            mesh.RecalculateBounds();
-            if (isNew) AssetDatabase.CreateAsset(mesh, FrameMeshPath);
-            EditorUtility.SetDirty(mesh);
-            return mesh;
-        }
-
-        static Material WindowFrameMaterial()
-        {
-            // Must be a shader WITH a ShadowCaster pass (URP Unlit has none, so it would never cast)
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
-            var m = AssetDatabase.LoadAssetAtPath<Material>(FrameMatPath);
-            if (m == null) { m = new Material(lit); AssetDatabase.CreateAsset(m, FrameMatPath); }
-            m.shader = lit;
-            m.SetFloat("_Cull", 0f);    // cast from both sides
-            EditorUtility.SetDirty(m);
-            return m;
-        }
 
         static List<Bounds> FloorBounds(GameObject hallway)
         {
@@ -548,7 +542,7 @@ namespace VXR.EditorTools
             s.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(rp);
             AssetDatabase.SaveAssets();
-            Note($"URP asset '{rp.name}' (quality level {level}): HDR off, MSAA 4x, one 512px realtime shadow (car light window frame only), rendering layers on, 4 lights/object, no depth/opaque textures");
+            Note($"URP asset '{rp.name}' (quality level {level}): HDR off, MSAA 4x, one 512px realtime shadow (car light, chosen casters only), rendering layers on, 4 lights/object, no depth/opaque textures");
 
             // OpenXR foveated rendering
             try
