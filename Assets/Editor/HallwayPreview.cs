@@ -26,17 +26,32 @@ namespace VXR.EditorTools
             var rt = new RenderTexture(1280, 720, 24);
             cam.targetTexture = rt;
             Directory.CreateDirectory("Logs");
-            foreach (var s in shots)
+            void Shoot(string name, Vector3 pos, Vector3 euler)
             {
-                camGo.transform.SetPositionAndRotation(s.pos, Quaternion.Euler(s.euler));
+                camGo.transform.SetPositionAndRotation(pos, Quaternion.Euler(euler));
                 cam.Render();
                 RenderTexture.active = rt;
                 var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                 tex.Apply();
-                File.WriteAllBytes($"Logs/vxr_preview_{s.name}.png", tex.EncodeToPNG());
+                File.WriteAllBytes($"Logs/vxr_preview_{name}.png", tex.EncodeToPNG());
                 RenderTexture.active = null;
             }
+            foreach (var s in shots) Shoot(s.name, s.pos, s.euler);
+
+            // Seated at the bench looking across the table, flicker light off and at peak
+            var flicker = Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                                .FirstOrDefault(l => l.name.EndsWith("_Flicker"));
+            var benchPos = new Vector3(0f, 0.27f, 22.32f);
+            var benchRot = new Vector3(9f, 0f, 0f);
+            cam.fieldOfView = 80;
+            if (flicker != null)
+            {
+                float peak = flicker.intensity;
+                flicker.intensity = 0f; Shoot("bench_off", benchPos, benchRot);
+                flicker.intensity = peak; Shoot("bench_on", benchPos, benchRot);
+            }
+            else Shoot("bench_on", benchPos, benchRot);
             Object.DestroyImmediate(camGo);
 
             var hall = GameObject.Find("Hallway");

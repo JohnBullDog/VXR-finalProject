@@ -44,6 +44,12 @@ namespace VXR.EditorTools
             {
                 mi.importAnimation = false;
                 mi.animationType = ModelImporterAnimationType.None;
+                // UV2 for baked lightmaps
+                mi.generateSecondaryUV = true;
+                mi.secondaryUVHardAngle = 88f;
+                mi.secondaryUVPackMargin = 4f;
+                mi.secondaryUVAngleDistortion = 8f;
+                mi.secondaryUVAreaDistortion = 15f;
             }
         }
 

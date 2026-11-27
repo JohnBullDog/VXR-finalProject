@@ -118,6 +118,9 @@ namespace VXR.EditorTools
             // Player
             PlaceXRRig(start);
 
+            // Baked lighting setup (replaces the temporary realtime point lights above; bake separately)
+            HallwayLighting.ApplyToActiveScene();
+
             Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
