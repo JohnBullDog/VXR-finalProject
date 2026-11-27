@@ -82,7 +82,7 @@ namespace VXR.EditorTools
                 if (n.Contains("normal") || n.Contains("nrm") || n.EndsWith("_n") || n.Contains("_norm"))
                     ti.textureType = TextureImporterType.NormalMap;
             }
-            if (n.Contains("cobweb") || n.Contains("alpha") || n.Contains("opacity"))
+            if (n.Contains("cobweb") || n.Contains("alpha") || n.Contains("opacity") || n.Contains("grime"))
                 ti.alphaIsTransparency = true;
             ti.mipmapEnabled = true;
             ti.maxTextureSize = 4096;

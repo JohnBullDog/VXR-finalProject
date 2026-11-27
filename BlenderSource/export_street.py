@@ -30,15 +30,43 @@ dg = bpy.context.evaluated_depsgraph_get()
 
 temp_objs, temp_meshes = [], []
 image_restore = []
+back_faces = {}
 
 
 def mats_of(o):
     return {s.material.name for s in o.material_slots if s.material}
 
 
+# Closed, consistently-modelled props that don't need a back side
+SINGLE_SIDED_OK = {"Zogs.003", "electrical+post"}
+
+
+def add_back_faces(me, name):
+    """Blender shows both sides of a face; Unity culls the back. The buildings have many faces pointing inward,
+    so give them a flipped copy of every face: both sides render and light correctly (only one side is ever drawn
+    per view, so no flicker)."""
+    if name in SINGLE_SIDED_OK:
+        return 0
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    if not bm.faces:
+        bm.free(); return 0
+    # duplicate with NEW vertices (a reversed face on the same vertices counts as the same face in bmesh),
+    # then flip the copy; UVs and material indices come along with the duplicate
+    dup = bmesh.ops.duplicate(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces))
+    new_faces = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)]
+    bmesh.ops.reverse_faces(bm, faces=new_faces, flip_multires=False)
+    added = len(new_faces)
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    return added
+
+
 def copy_evaluated(o):
     ev = o.evaluated_get(dg)
     me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+    back_faces[o.name] = add_back_faces(me, o.name)
     me.name = "VXR_" + o.name
     ob = bpy.data.objects.new(o.name, me)
     ob.matrix_world = o.matrix_world.copy()
@@ -143,6 +171,7 @@ def run():
     tris = 0
     for o in temp_objs:
         tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
+    report["back_faces_added"] = {k: v for k, v in back_faces.items() if v}
     report["exported_objects"] = len(temp_objs)
     report["exported_tris"] = tris
     return report

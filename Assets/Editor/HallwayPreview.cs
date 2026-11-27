@@ -32,7 +32,8 @@ namespace VXR.EditorTools
             var camGo = new GameObject("PreviewCam");
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 90; cam.nearClipPlane = 0.03f; cam.farClipPlane = 100;
-            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
+            cam.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
             var rt = new RenderTexture(1280, 720, 24);
             cam.targetTexture = rt;
             Directory.CreateDirectory("Logs");
@@ -108,13 +109,48 @@ namespace VXR.EditorTools
                 var winPos = new Vector3(-3.0f, 0.7f, 8.6f); var winRot = new Vector3(2, -90, 0);
                 passing.spot.enabled = false;
                 Shoot("street_window_dark", winPos, winRot);
+                Shoot("window_glass_close", new Vector3(-3.9f, 0.9f, 8.4f), new Vector3(0, -90, 0));
                 {   // debug: fog off + grey ambient, only to check where the street sits
                     bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight;
                     RenderSettings.fog = false; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);
                     Shoot("street_window_debuglit", winPos, winRot);
                     RenderSettings.fog = fog; RenderSettings.ambientLight = amb;
                 }
+                {   // outside, above the grass, looking across at the buildings (like a Scene-view check of the walls)
+                    bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight; float fov = cam.fieldOfView;
+                    RenderSettings.fog = false; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);
+                    cam.fieldOfView = 70;
+                    var from = new Vector3(-12f, 10f, -6f);
+                    Shoot("street_side_debuglit", from, Quaternion.LookRotation(new Vector3(-38f, 6f, 14f) - from).eulerAngles);
+                    var from2 = new Vector3(-60f, 12f, 30f);   // from behind the buildings
+                    Shoot("street_back_debuglit", from2, Quaternion.LookRotation(new Vector3(-36f, 6f, 10f) - from2).eulerAngles);
+                    RenderSettings.fog = fog; RenderSettings.ambientLight = amb; cam.fieldOfView = fov;
+                }
+                {   // zoomed on the buildings across the street: old camera range vs the new VR clip range
+                    float fov = cam.fieldOfView, nearC = cam.nearClipPlane, farC = cam.farClipPlane;
+                    cam.fieldOfView = 28;
+                    var zoomRot = new Vector3(-6, -90, 0);
+                    cam.nearClipPlane = 0.01f; cam.farClipPlane = 1000f;
+                    Shoot("street_zoom_oldclip", winPos, zoomRot);
+                    cam.nearClipPlane = VXR.EditorTools.HallwayStreet.VRNearClip; cam.farClipPlane = VXR.EditorTools.HallwayStreet.VRFarClip;
+                    Shoot("street_zoom_newclip", winPos, zoomRot);
+                    cam.fieldOfView = fov; cam.nearClipPlane = nearC; cam.farClipPlane = farC;
+                }
                 passing.spot.enabled = true;
+                // the truck driving past the first window (z ~ 10)
+                passing.Place(0.65f);
+                Shoot("truck_window", winPos, new Vector3(4, -100, 0));
+                {
+                    bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight;
+                    RenderSettings.fog = false; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);
+                    Shoot("truck_window_debuglit", winPos, new Vector3(4, -100, 0));
+                    var outside = new Vector3(-10.4f, 0.4f, 4.0f);   // far lane of the road, looking back at the truck
+                    Shoot("truck_outside_debuglit", outside, Quaternion.LookRotation(passing.transform.position + new Vector3(0, -0.3f, 1.8f) - outside).eulerAngles);
+                    RenderSettings.fog = fog; RenderSettings.ambientLight = amb;
+                }
+                // from the road, looking up over the hallway roof toward the moon
+                var road = new Vector3(-10.4f, 0.0f, 16f);
+                Shoot("sky_from_road", road, Quaternion.LookRotation(VXR.EditorTools.NightSky.HallwayStreetMoonDirection() + new Vector3(0, -0.15f, 0)).eulerAngles);
                 foreach (var pct in new[] { 55, 63 })
                 {
                     passing.Place(pct / 100f);

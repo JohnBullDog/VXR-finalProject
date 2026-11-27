@@ -3,61 +3,90 @@ using UnityEngine;
 namespace VXR
 {
     /// <summary>
-    /// Car headlight that drives past the whole hallway outside the windows, then waits in the dark
-    /// before the next pass. Replaces the Blender keyframed animation.
+    /// A car (with its headlight) that drives down the road outside the windows, then waits a random time in the
+    /// dark before the next pass. Children of this object (the truck model, the headlight) travel with it.
     /// </summary>
     public class PassingLightLoop : MonoBehaviour
     {
         public Light spot;
+        [Tooltip("Optional car model; hidden while waiting between passes.")]
+        public GameObject car;
 
-        [Header("Path (world space, outside the left wall)")]
-        public Vector3 start = new Vector3(-10f, 0.2f, 38f);
-        public Vector3 end = new Vector3(-10f, 0.2f, -4f);
-        [Tooltip("Headlight direction: toward the building and along the direction of travel.")]
-        public Vector3 beamDirection = new Vector3(0.61f, -0.02f, -0.79f);
+        [Header("Path (world space, along the road)")]
+        public Vector3 start = new Vector3(-7.6f, -0.3f, 40f);
+        public Vector3 end = new Vector3(-7.6f, -0.3f, -6f);
+        [Tooltip("Headlight direction: forward along the road and toward the windows.")]
+        public Vector3 beamDirection = new Vector3(0.62f, 0.12f, -0.78f);
 
         [Header("Timing")]
         [Tooltip("Metres per second along the path.")]
         public float speed = 6f;
-        [Tooltip("Seconds of darkness between passes.")]
-        public float pauseSeconds = 2.5f;
-        [Tooltip("Ease in/out so the light doesn't pop at the ends of the hall.")]
+        [Tooltip("Random wait between passes (seconds), picked fresh each time.")]
+        public float minPause = 2f;
+        public float maxPause = 10f;
+        [Tooltip("Ease the light in/out so it doesn't pop at the ends of the road.")]
         public float fadeDistance = 4f;
-
-        [Header("Quest cost")]
-        [Tooltip("Off by default: realtime shadows cost frame rate on Quest, and the solid window meshes would block the light.")]
-        public bool castShadows = false;
 
         [Header("Brightness")]
         [Tooltip("Full brightness mid-pass (it fades in/out near the ends of the path).")]
         public float peakIntensity = 40f;
 
-        float _time;
+        [Header("Quest cost")]
+        [Tooltip("Realtime shadows from the chosen casters (walls, windows, characters, table). Turn off if the frame rate dips.")]
+        public bool castShadows = true;
+
+        float _t;            // time into the current phase
+        bool _driving;
+        float _wait;
 
         public float TravelSeconds => Vector3.Distance(start, end) / Mathf.Max(0.01f, speed);
-        public float CycleSeconds => TravelSeconds + pauseSeconds;
 
         void Start()
         {
             if (spot == null) spot = GetComponentInChildren<Light>();
             if (spot == null) { enabled = false; return; }
             spot.shadows = castShadows ? LightShadows.Hard : LightShadows.None;
+            BeginWait();     // first pass after a random delay too
         }
 
         void Update()
         {
-            _time += Time.deltaTime;
-            float c = _time % CycleSeconds;
-            bool moving = c < TravelSeconds;
-            spot.enabled = moving;
-            if (moving) Place(c / TravelSeconds);
+            _t += Time.deltaTime;
+            if (_driving)
+            {
+                float u = _t / TravelSeconds;
+                if (u >= 1f) { BeginWait(); return; }
+                Place(u);
+            }
+            else if (_t >= _wait)
+            {
+                _driving = true; _t = 0f;
+                SetVisible(true);
+                Place(0f);
+            }
         }
 
-        /// <summary>Puts the light at fraction u (0..1) of its pass. Also used by the editor preview.</summary>
+        void BeginWait()
+        {
+            _driving = false; _t = 0f;
+            _wait = Random.Range(Mathf.Min(minPause, maxPause), Mathf.Max(minPause, maxPause));
+            SetVisible(false);
+        }
+
+        void SetVisible(bool on)
+        {
+            if (spot) spot.enabled = on;
+            if (car) car.SetActive(on);
+        }
+
+        /// <summary>Puts the car/light at fraction u (0..1) of its pass. Also used by the editor preview.</summary>
         public void Place(float u)
         {
             if (spot == null) spot = GetComponentInChildren<Light>();
             transform.position = Vector3.Lerp(start, end, Mathf.Clamp01(u));
+            Vector3 travel = end - start;
+            if (travel.sqrMagnitude > 1e-6f)
+                transform.rotation = Quaternion.LookRotation(new Vector3(travel.x, 0f, travel.z).normalized, Vector3.up);
             if (spot == null) return;
             spot.transform.rotation = Quaternion.LookRotation(beamDirection.normalized, Vector3.up);
             float d = Vector3.Distance(start, end) * Mathf.Min(u, 1f - u);

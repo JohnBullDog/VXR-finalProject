@@ -365,6 +365,7 @@ namespace VXR.EditorTools
                 }
             }
             Note($"XR rig '{prefab.name}' at {rig.transform.position} yaw {rig.transform.eulerAngles.y:F0}");
+            Note(HallwayStreet.SetVRCameraClip());
         }
 
         static void ConfigureXR()

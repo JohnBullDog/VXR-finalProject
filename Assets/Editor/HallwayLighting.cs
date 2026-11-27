@@ -115,6 +115,7 @@ namespace VXR.EditorTools
             SetStaticFlags(hallway);
             SetupLights(hallway);
             var floors = FloorBounds(hallway);
+            SetupKillBox(hallway, floors);
             SetupLightProbes(floors);
             SetupReflectionProbes(floors);
             SetupLightingSettings();
@@ -277,16 +278,55 @@ namespace VXR.EditorTools
 
             var loop = root.AddComponent<VXR.PassingLightLoop>();
             loop.spot = spot;
-            // just outside the left (window) wall, angled into the building, the whole length of the hall
-            loop.start = new Vector3(-6f, 0.6f, 38f);
-            loop.end = new Vector3(-6f, 0.6f, -4f);
-            loop.beamDirection = new Vector3(0.82f, -0.08f, -0.56f);
+            // in the near lane of the road across from the windows, at the truck's headlight height, the whole length
+            // of the hall; beam angled forward, a little up and toward the building so it sweeps through the windows
+            loop.start = new Vector3(HallwayStreet.RoadLaneX, HallwayStreet.HeadlightY, 40f);
+            loop.end = new Vector3(HallwayStreet.RoadLaneX, HallwayStreet.HeadlightY, -6f);
+            loop.beamDirection = new Vector3(0.62f, 0.12f, -0.78f);
             loop.speed = 6f;
-            loop.pauseSeconds = 2.5f;
+            loop.minPause = 2f;
+            loop.maxPause = 10f;
             loop.castShadows = true;
             loop.peakIntensity = PassingIntensity;
             loop.Place(0f);
-            Note($"passing light: script loop {loop.TravelSeconds:F1}s pass + {loop.pauseSeconds:F1}s pause, realtime shadows from chosen casters");
+            loop.car = BuildTruck(root.transform);
+            Note($"passing car: {loop.TravelSeconds:F1}s pass, random {loop.minPause:F0}-{loop.maxPause:F0}s pause, truck={(loop.car != null)}, realtime shadows from chosen casters");
+        }
+
+        /// <summary>
+        /// Clones the street's parked kei truck, turns it to face the direction of travel with its headlight exactly at
+        /// the light, and parents it to the moving root. The parked original stays hidden.
+        /// </summary>
+        static GameObject BuildTruck(Transform root)
+        {
+            var street = GameObject.Find("Street");
+            if (street == null) { Note("no Street in scene: no truck"); return null; }
+            var src = street.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(HallwayStreet.IsCarSource)?.transform;
+            var mf = src ? src.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) { Note("truck mesh not found in Street"); return null; }
+
+            // world-space bounds of the parked truck (works even while it's hidden)
+            var mb = mf.sharedMesh.bounds;
+            var m = src.localToWorldMatrix;
+            var wb = new Bounds(m.MultiplyPoint3x4(mb.center), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+                wb.Encapsulate(m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))));
+            // the parked truck faces +Z (its cab is at the +Z end); headlight at the front, ~0.8 m up
+            var headlight = new Vector3(wb.center.x, wb.min.y + HallwayStreet.HeadlightAboveGround, wb.max.z - 0.05f);
+
+            var truck = UnityEngine.Object.Instantiate(src.gameObject);
+            truck.name = "Truck";
+            truck.SetActive(true);
+            truck.transform.SetPositionAndRotation(src.position, src.rotation);
+            truck.transform.localScale = src.lossyScale;
+            truck.transform.RotateAround(headlight, Vector3.up, 180f);          // now facing -Z, the direction of travel
+            truck.transform.position += root.position - headlight;               // headlight onto the light
+            truck.transform.SetParent(root, true);
+            GameObjectUtility.SetStaticEditorFlags(truck, 0);                    // it moves
+            var r = truck.GetComponent<MeshRenderer>();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            src.gameObject.SetActive(false);
+            return truck;
         }
 
         // ------------------------------------------------------------------ real window openings
@@ -332,6 +372,16 @@ namespace VXR.EditorTools
                     }
                     else if (m.name.Contains("Glass"))
                     {
+                        // dirty-glass look from the original grime maps (the FBX import dropped them):
+                        // semi-opaque film, clean streaks stay see-through
+                        var grime = AssetDatabase.LoadAssetAtPath<Texture2D>(Env + (m.name.Contains("Glass_01") ? "TexturesExtra/Glass_01_Grime.png" : "TexturesExtra/Glass_Grime.png"));
+                        if (grime != null && m.HasProperty("_BaseMap"))
+                        {
+                            m.SetTexture("_BaseMap", grime);
+                            m.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1f));   // alpha comes from the texture
+                            m.SetFloat("_Smoothness", 0.6f);
+                        }
+                        else Note("glass grime texture missing for " + m.name);
                         // glass lets the car light through
                         // URP Lit re-derives the ShadowCaster pass from _CastShadows on validation, so set both
                         if (m.HasProperty("_CastShadows")) m.SetFloat("_CastShadows", 0f);
@@ -404,6 +454,70 @@ namespace VXR.EditorTools
         // assets from the old frame mesh that rode along with the light (deleted if still present)
         const string FrameMeshPath = "Assets/Environment/FX/WindowFrameOccluder.asset";
         const string FrameMatPath = "Assets/Environment/FX/WindowFrameOccluder.mat";
+
+        // ------------------------------------------------------------------ kill box / out of bounds
+
+        static void SetupKillBox(GameObject hallway, List<Bounds> floors)
+        {
+            var go = GameObject.Find("Kill Box") ?? new GameObject("Kill Box");
+            var guard = go.GetComponent<VXR.OutOfBoundsGuard>();
+            if (guard == null) guard = go.AddComponent<VXR.OutOfBoundsGuard>();
+            if (floors.Count > 0)
+            {
+                var b = floors[0]; foreach (var f in floors) b.Encapsulate(f);
+                float floorY = b.max.y;
+                // playable area: the hall and rooms (union of the walkable floors), small margin, floor to ceiling
+                guard.playArea = new Bounds(new Vector3(b.center.x, floorY + 1.9f, b.center.z),
+                                            new Vector3(b.size.x + 0.6f, 4.6f, b.size.z + 0.6f));
+                guard.killY = floorY - 3f;
+            }
+            var markers = hallway.GetComponentsInChildren<Transform>(true);
+            var start = markers.FirstOrDefault(t => t.name == "PLAYER_START");
+            var aim = markers.FirstOrDefault(t => t.name == "PLAYER_START_Aim");
+            if (start != null)
+            {
+                guard.respawnPosition = start.position;
+                if (aim != null)
+                {
+                    var d = aim.position - start.position; d.y = 0;
+                    if (d.sqrMagnitude > 1e-4f) guard.respawnYaw = Quaternion.LookRotation(d).eulerAngles.y;
+                }
+            }
+            EditorUtility.SetDirty(guard);
+            Note($"kill box: play area {guard.playArea.min:F1}..{guard.playArea.max:F1}, kill below y {guard.killY:F1}, respawn {guard.respawnPosition:F1} yaw {guard.respawnYaw:F0}");
+        }
+
+        /// <summary>Batch test: drop the rig under the map / outside, run the guard, check the player is back at the start.</summary>
+        public static void KillBoxTestBatch()
+        {
+            var lines = new List<string>();
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath);
+                var guard = UnityEngine.Object.FindFirstObjectByType<VXR.OutOfBoundsGuard>();
+                var origin = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).FirstOrDefault(m => m.GetType().Name == "XROrigin")?.transform;
+                var head = Camera.main;
+                lines.Add($"guard={(guard != null)} origin={(origin != null ? origin.name : "none")} head={(head != null ? head.name : "none")}");
+                if (guard != null && origin != null && head != null)
+                {
+                    void Case(string name, Vector3 drop)
+                    {
+                        origin.position = drop;
+                        bool outB = guard.IsOutOfBounds(head.transform.position, origin.position);
+                        if (outB) guard.Respawn();
+                        var h = head.transform.position;
+                        lines.Add($"{name}: out={outB} -> head {h:F2}, feet {origin.position:F2}, back in bounds={!guard.IsOutOfBounds(h, origin.position)}, " +
+                                  $"dist to respawn {Vector2.Distance(new Vector2(h.x, h.z), new Vector2(guard.respawnPosition.x, guard.respawnPosition.z)):F2} m");
+                    }
+                    Case("under the map", new Vector3(0f, -12f, 15f));
+                    Case("outside on the road", new Vector3(-9f, -1.1f, 12f));
+                    Case("inside the hall (should stay)", new Vector3(-0.5f, -1f, 10f));
+                }
+            }
+            catch (Exception ex) { lines.Add("ERROR " + ex); }
+            File.WriteAllLines("Logs/vxr_killbox_test.txt", lines);
+            EditorApplication.Exit(0);   // scene not saved: the test moves are discarded
+        }
 
         static List<Bounds> FloorBounds(GameObject hallway)
         {
