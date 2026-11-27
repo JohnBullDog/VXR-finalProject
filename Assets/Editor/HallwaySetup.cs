@@ -89,30 +89,8 @@ namespace VXR.EditorTools
             }
 
             // Animated FX
+            // (the passing car light is built by HallwayLighting as a script-driven loop over the whole hallway)
             var fxRoot = new GameObject("FX").transform;
-            var passing = InstantiateLooping("FX_PassingLight", fxRoot);
-            var pl = lf.lights.FirstOrDefault(l => l.animated);
-            if (passing != null && pl != null)
-            {
-                var rig = passing.GetComponentsInChildren<Transform>(true);
-                var root = rig.FirstOrDefault(t => t.name == "FX_PassingLight_Root");
-                var aim = rig.FirstOrDefault(t => t.name == "FX_PassingLight_Root_Aim");
-                if (root != null)
-                {
-                    var spotGo = new GameObject("PassingSpot");
-                    spotGo.transform.SetParent(root, false);
-                    var spot = spotGo.AddComponent<Light>();
-                    spot.type = LightType.Spot;
-                    spot.color = ToColor(pl.color);
-                    spot.spotAngle = pl.spot_angle_deg > 0 ? pl.spot_angle_deg : 70f;
-                    spot.innerSpotAngle = spot.spotAngle * (1f - Mathf.Clamp01(pl.spot_blend));
-                    spot.intensity = 30f;
-                    spot.range = 20f;
-                    spot.shadows = LightShadows.None;
-                    spotGo.AddComponent<VXR.AimAt>().target = aim;
-                }
-                else Note("FX_PassingLight_Root not found in FX_PassingLight.fbx");
-            }
             InstantiateLooping("FX_Silhouette", fxRoot);
 
             // Player

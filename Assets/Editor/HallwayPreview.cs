@@ -19,6 +19,16 @@ namespace VXR.EditorTools
                 ("midhall",  new Vector3(-0.6f, 0.65f, 15f),  new Vector3(5, 0, 0)),
                 ("backroom", new Vector3(-0.2f, 0.65f, 20.5f), new Vector3(10, 0, 0)),
             };
+            // advance dust / fog wisps so they're mid-fall in the stills
+            var psInfo = new System.Text.StringBuilder();
+            foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+            {
+                ps.Simulate(20f, true, true);
+                var pr = ps.GetComponent<ParticleSystemRenderer>();
+                psInfo.Append($"{ps.name}: count={ps.particleCount} pos={ps.transform.position} mat={(pr.sharedMaterial ? pr.sharedMaterial.shader.name : "none")}\n");
+            }
+            File.WriteAllText("Logs/vxr_preview_particles.txt", psInfo.ToString());
+
             var camGo = new GameObject("PreviewCam");
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 90; cam.nearClipPlane = 0.03f; cam.farClipPlane = 100;
@@ -45,14 +55,34 @@ namespace VXR.EditorTools
             var benchPos = new Vector3(0f, 0.27f, 22.32f);
             var benchRot = new Vector3(9f, 0f, 0f);
             cam.fieldOfView = 80;
+            var passing = Object.FindFirstObjectByType<VXR.PassingLightLoop>();
+            if (passing != null && passing.spot != null) passing.spot.enabled = false;
+            float peak = flicker != null ? flicker.intensity : 0f;
             if (flicker != null)
             {
-                float peak = flicker.intensity;
                 flicker.intensity = 0f; Shoot("bench_off", benchPos, benchRot);
                 flicker.intensity = peak; Shoot("bench_on", benchPos, benchRot);
+                flicker.intensity = 0f;
             }
             else Shoot("bench_on", benchPos, benchRot);
-            Object.DestroyImmediate(camGo);
+
+            // Passing car light at points along its pass (flicker off)
+            if (passing != null && passing.spot != null)
+            {
+                passing.spot.enabled = true;
+                foreach (var pct in new[] { 15, 25 })
+                {
+                    passing.Place(pct / 100f);
+                    Shoot($"pass_bench_{pct}", benchPos, benchRot);
+                }
+                cam.fieldOfView = 90;
+                foreach (var pct in new[] { 45, 65 })
+                {
+                    passing.Place(pct / 100f);
+                    Shoot($"pass_hall_{pct}", new Vector3(-0.9f, 0.65f, 1.6f), new Vector3(5, 0, 0));
+                }
+            }
+            if (flicker != null) flicker.intensity = peak;            Object.DestroyImmediate(camGo);
 
             var hall = GameObject.Find("Hallway");
             var rends = hall.GetComponentsInChildren<Renderer>(true);
