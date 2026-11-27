@@ -66,6 +66,12 @@ namespace VXR
             }
         }
 
+        /// <summary>Starts the next pass right away (if the car isn't already driving).</summary>
+        public void DriveNow()
+        {
+            if (!_driving) _t = _wait;
+        }
+
         void BeginWait()
         {
             _driving = false; _t = 0f;

@@ -24,6 +24,12 @@ namespace VXR
         [Tooltip("Random start offset so several flicker lights don't pulse in sync.")]
         public bool randomStart;
 
+        [Header("Runtime controls (used by record effects)")]
+        public float speedMultiplier = 1f;
+        public float peakMultiplier = 1f;
+        [Tooltip("Hold the light fully on instead of flickering.")]
+        public bool holdOn;
+
         Light _light;
         float[] _values;
         float _fps = 30f;
@@ -46,11 +52,12 @@ namespace VXR
         void Update()
         {
             if (_values == null || _values.Length == 0) return;
-            _time += Time.deltaTime;
+            if (holdOn) { _light.intensity = peakIntensity * peakMultiplier; return; }
+            _time += Time.deltaTime * speedMultiplier;
             float f = (_time * _fps) % _values.Length;
             int i0 = (int)f;
             int i1 = (i0 + 1) % _values.Length;
-            _light.intensity = peakIntensity * Mathf.Lerp(_values[i0], _values[i1], f - i0);
+            _light.intensity = peakIntensity * peakMultiplier * Mathf.Lerp(_values[i0], _values[i1], f - i0);
         }
     }
 }
