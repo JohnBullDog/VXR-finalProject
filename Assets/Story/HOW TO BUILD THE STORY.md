@@ -89,6 +89,17 @@ Choices and records can also name their own trigger, for a different animation p
 
 Recordings play from the robot's **Voice** audio source. Move it to the mouth.
 
+## Restart and Continue
+
+When the screen has faded to black, a menu appears in front of the player. To press a button, point a controller at it and pull the trigger.
+
+- **After a jumpscare (game over):**
+  - **Restart** starts the story again from the beginning (the scene reloads).
+  - **Continue** fades back in and repeats the prompt the player got wrong.
+- **After an ending:** only **Restart**.
+
+The menu is the **Story End Menu** object in the scene, a normal world-space Canvas. You can restyle it however you like, as long as it keeps its Restart and Continue buttons assigned on the **Story End Menu** component. That component also has the title texts and how far in front of the player the menu appears. While the menu is showing, only the menu and the player's hands/controllers are drawn, on black.
+
 ## Story Director settings
 
 On the **Story Director** object:

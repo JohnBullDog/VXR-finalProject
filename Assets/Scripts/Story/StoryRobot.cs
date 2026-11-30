@@ -95,6 +95,14 @@ namespace VXR.Story
             transform.SetPositionAndRotation(to, toRot);
         }
 
+        /// <summary>Back to where it started (after a jumpscare lunge, for Continue).</summary>
+        public void ResetPose()
+        {
+            if (voice != null) voice.Stop();
+            transform.SetPositionAndRotation(_homePos, _homeRot);
+            Fire(idleTrigger);
+        }
+
         void Fire(string trigger)
         {
             if (animator == null || string.IsNullOrEmpty(trigger)) return;

@@ -69,7 +69,7 @@ MonoBehaviour:
       type: {class: PromptNode, ns: VXR.Story, asm: Assembly-CSharp}
       data:
         guid: dd9dade1dfde4faea8231f6b12ec7de1
-        position: {x: 770.4, y: -40.8}
+        position: {x: 772, y: -40}
         label: 
         notes: 
         promptVideo: {fileID: 0}

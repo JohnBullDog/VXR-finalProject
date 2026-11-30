@@ -83,6 +83,16 @@ namespace VXR.EditorTools.Story
             fader.fadeShader = Shader.Find("VXR/ScreenFade");
             director.fader = fader;
 
+            // Restart / Continue menu (a normal world-space canvas the team can restyle)
+            if (director.endMenu == null) director.endMenu = Object.FindFirstObjectByType<StoryEndMenu>(FindObjectsInactive.Include);
+            if (director.endMenu == null)
+            {
+                director.endMenu = StoryEndMenu.CreateDefault();
+                Undo.RegisterCreatedObjectUndo(director.endMenu.gameObject, "Set up story");
+                SceneManager.MoveGameObjectToScene(director.endMenu.gameObject, director.gameObject.scene);
+                log.AppendLine("created Story End Menu (Restart / Continue)");
+            }
+
             // robot (the dummy until the real model arrives)
             if (director.robot == null) director.robot = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
             if (director.robot == null)

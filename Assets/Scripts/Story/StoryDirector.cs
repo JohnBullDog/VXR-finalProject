@@ -26,6 +26,8 @@ namespace VXR.Story
         public VideoScreen computer;
         public StoryRobot robot;
         public ScreenFader fader;
+        [Tooltip("Restart / Continue menu shown on black after a game over or an ending. Empty = a default one is made at runtime.")]
+        public StoryEndMenu endMenu;
 
         [Header("Settings")]
         [Tooltip("Used by Jumpscare steps that don't set their own sound. Empty = a generated placeholder noise burst.")]
@@ -34,6 +36,8 @@ namespace VXR.Story
         public bool screenOffWhileRobotTalks = true;
         [Tooltip("Seconds of fade to black after a jumpscare.")]
         public float gameOverFadeSeconds = 1.5f;
+        [Tooltip("Seconds to fade back in when the player presses Continue.")]
+        public float continueFadeInSeconds = 1f;
 
         [Header("Events (optional, for extra effects)")]
         [Tooltip("Fires with the step's label whenever a new step starts.")]
@@ -113,6 +117,7 @@ namespace VXR.Story
         void StartPrompt(PromptNode p)
         {
             Enter(p);
+            _lastPrompt = p;
             foreach (var c in p.choices)
                 if (c.record != null)
                     foreach (var r in _records.Where(r => r != null && r.story == c.record))
@@ -163,6 +168,42 @@ namespace VXR.Story
             yield return new WaitForSeconds(j != null ? j.holdSeconds : 1.5f);
             onGameOver.Invoke();
             if (fader != null) yield return fader.FadeOut(gameOverFadeSeconds);
+            ShowEndMenu(true);
+        }
+
+        // ---------------------------------------------------------------- Restart / Continue
+
+        PromptNode _lastPrompt;
+
+        void ShowEndMenu(bool gameOver)
+        {
+            if (endMenu == null) endMenu = StoryEndMenu.CreateDefault();
+            endMenu.Show(gameOver, Restart, gameOver && _lastPrompt != null ? Continue : (System.Action)null);
+        }
+
+        /// <summary>Reloads the scene: the story starts again from Start.</summary>
+        public void Restart()
+        {
+            if (endMenu != null) endMenu.Hide();
+            var scene = gameObject.scene;
+            if (scene.buildIndex >= 0) UnityEngine.SceneManagement.SceneManager.LoadScene(scene.buildIndex);
+            else UnityEngine.SceneManagement.SceneManager.LoadScene(scene.name);
+        }
+
+        /// <summary>After a game over: fade back in and retry the prompt the player got wrong.</summary>
+        public void Continue()
+        {
+            if (_lastPrompt == null) { Restart(); return; }
+            StopAllCoroutines();
+            StartCoroutine(RetryPrompt());
+        }
+
+        IEnumerator RetryPrompt()
+        {
+            if (endMenu != null) endMenu.Hide();
+            if (robot != null) robot.ResetPose();
+            StartPrompt(_lastPrompt);
+            if (fader != null) yield return fader.FadeIn(continueFadeInSeconds);
         }
 
         IEnumerator RunEnding(EndingNode e)
@@ -175,6 +216,7 @@ namespace VXR.Story
             else if (e.finalLine != null) yield return new WaitForSeconds(e.finalLine.length);
             onEnding.Invoke();
             if (fader != null) yield return fader.FadeOut(e.fadeSeconds);
+            ShowEndMenu(false);
         }
 
         void SetAccepting(bool on)
