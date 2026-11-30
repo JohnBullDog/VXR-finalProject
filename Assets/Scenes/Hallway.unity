@@ -1184,10 +1184,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VXR.RecordData
   title: Call the Car
   description: The truck drives past right away.
+  story: {fileID: 0}
+  alwaysAvailable: 0
   onPlay:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: CallCar
         m_Mode: 0
@@ -2485,11 +2487,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122246761220, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 61.4
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122246761220, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 40
+      value: 44.7
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122246761220, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -2505,7 +2507,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122508800755, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 35.73
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122508800755, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -2533,7 +2535,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122894124685, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 39.07
       objectReference: {fileID: 0}
     - target: {fileID: 2243020122894124685, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -2569,7 +2571,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7434851320941268098, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 32.34
       objectReference: {fileID: 0}
     - target: {fileID: 7434851320941268098, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -2605,7 +2607,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7434851321834335947, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 34.8
       objectReference: {fileID: 0}
     - target: {fileID: 7434851321834335947, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -2633,11 +2635,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7434851322346956810, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 61.4
       objectReference: {fileID: 0}
     - target: {fileID: 7434851322346956810, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 40
+      value: 44.7
       objectReference: {fileID: 0}
     - target: {fileID: 7434851322346956810, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -2661,7 +2663,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7434851322872225859, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 35.73
       objectReference: {fileID: 0}
     - target: {fileID: 7434851322872225859, guid: e4f332aea9a46b34bab01d9d6d17f588, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -32955,6 +32957,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VXR.RecordData
   title: Silence
   description: Already on the turntable. Nothing happens.
+  story: {fileID: 0}
+  alwaysAvailable: 0
   onPlay:
     m_PersistentCalls:
       m_Calls: []
@@ -34232,6 +34236,27 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -2646833212027036461, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+--- !u!114 &539641618
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1986249646}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43440ee157027cc4193b19bad879d6f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.StoryRobot
+  voice: {fileID: 1814058042}
+  animator: {fileID: 0}
+  talkTrigger: Talk
+  idleTrigger: Idle
+  jumpscareTrigger: Jumpscare
+  placeholderMotion: 1
+  jumpscareTarget: {fileID: 0}
+  jumpscareStopDistance: 0.45
+  silentRecordingSeconds: 3
 --- !u!64 &540404470
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -41523,6 +41548,82 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -4393030308385023520, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+--- !u!1 &703920962
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 703920965}
+  - component: {fileID: 703920964}
+  - component: {fileID: 703920963}
+  m_Layer: 0
+  m_Name: Story Director
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &703920963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 703920962}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 918422dd71285e94f8cba327104ac88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.ScreenFader
+  color: {r: 0, g: 0, b: 0, a: 1}
+  fadeShader: {fileID: 4800000, guid: 8fe473f1c05843849aaefb991502767f, type: 3}
+--- !u!114 &703920964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 703920962}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04d5e3d2017203b489ed363ae67322fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.StoryDirector
+  story: {fileID: 11400000, guid: 6a91b308a57660845b52f29c5fb8604b, type: 2}
+  recordPlayer: {fileID: 1952030892}
+  computer: {fileID: 1305270533}
+  robot: {fileID: 539641618}
+  fader: {fileID: 703920963}
+  defaultJumpscareSound: {fileID: 0}
+  screenOffWhileRobotTalks: 1
+  gameOverFadeSeconds: 1.5
+  onStepStarted:
+    m_PersistentCalls:
+      m_Calls: []
+  onGameOver:
+    m_PersistentCalls:
+      m_Calls: []
+  onEnding:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!4 &703920965
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 703920962}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!64 &703957027
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -56474,58 +56575,6 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 3650109263580355594, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
---- !u!1 &1034025583
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1034025585}
-  - component: {fileID: 1034025584}
-  m_Layer: 0
-  m_Name: Record Effects
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1034025584
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1034025583}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c74faceb995583543a63c248466dd3e8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VXR.RecordEffects
-  flicker: {fileID: 2055516271}
-  car: {fileID: 1331966975}
-  moon: {fileID: 1849114538}
-  surgeSpeed: 2.5
-  surgeBrightness: 1.8
-  bloodMoonColor: {r: 0.9, g: 0.12, b: 0.08, a: 1}
-  bloodMoonIntensity: 0.6
-  bloodSkyTint: {r: 0.78, g: 0.28, b: 0.25, a: 0.5}
---- !u!4 &1034025585
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1034025583}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!64 &1035409298
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -80296,6 +80345,7 @@ MonoBehaviour:
   playOnStart: 0
   startClip: 0
   offColor: {r: 0.012, g: 0.014, b: 0.014, a: 1}
+  manualControl: 1
 --- !u!114 &1305270534
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -81683,10 +81733,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VXR.RecordData
   title: Flicker Surge
   description: The flickering light goes faster and harsher.
+  story: {fileID: 0}
+  alwaysAvailable: 0
   onPlay:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: FlickerSurgeStart
         m_Mode: 0
@@ -81701,7 +81753,7 @@ MonoBehaviour:
   onStop:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: FlickerSurgeStop
         m_Mode: 0
@@ -86526,6 +86578,11 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -858994798526469564, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+--- !u!4 &1692769938 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3265766214092400774, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+  m_PrefabInstance: {fileID: 1986248983}
+  m_PrefabAsset: {fileID: 0}
 --- !u!64 &1695392571
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -88850,6 +88907,135 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -2351669876627634266, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+--- !u!1 &1814058041
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1814058043}
+  - component: {fileID: 1814058042}
+  m_Layer: 0
+  m_Name: Robot Voice
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!82 &1814058042
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1814058041}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 0.6
+  MaxDistance: 12
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &1814058043
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1814058041}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.23230365, z: -0.36017707}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1692769938}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!64 &1815297439
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -89431,10 +89617,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VXR.RecordData
   title: The Reveal
   description: 'The flicker light stays on: the figure''s silhouette holds.'
+  story: {fileID: 0}
+  alwaysAvailable: 0
   onPlay:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: RevealStart
         m_Mode: 0
@@ -89449,7 +89637,7 @@ MonoBehaviour:
   onStop:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: RevealStop
         m_Mode: 0
@@ -91238,7 +91426,7 @@ MonoBehaviour:
   m_AttachTransform: {fileID: 1936246692}
   m_KeepSelectedTargetValid: 1
   m_DisableVisualsWhenBlockedInGroup: 1
-  m_StartingSelectedInteractable: {fileID: 482943287}
+  m_StartingSelectedInteractable: {fileID: 0}
   m_StartingTargetFilter: {fileID: 0}
   m_AutoFindParentInteractableInHierarchy: 0
   m_ParentInteractableObject: {fileID: 0}
@@ -91267,6 +91455,7 @@ MonoBehaviour:
   m_SocketScaleMode: 0
   m_FixedScale: {x: 1, y: 1, z: 1}
   m_TargetBoundsSize: {x: 1, y: 1, z: 1}
+  acceptRecords: 1
 --- !u!135 &1952030894
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -92190,7 +92379,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8890700976039414880, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
-      value: 5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8889804791928046023, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -94207,6 +94396,10 @@ PrefabInstance:
     - target: {fileID: -5776103652032581889, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_ReceiveGI
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: -5769992257143531074, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -5769992257143531074, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -100565,6 +100758,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3816814768129674564, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3816814768129674564, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 0
       objectReference: {fileID: 0}
@@ -101069,6 +101266,10 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 4575220900488617385, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4575220900488617385, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 0
       objectReference: {fileID: 0}
@@ -101499,6 +101700,10 @@ PrefabInstance:
     - target: {fileID: 5244518844154682672, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_ReceiveGI
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 5245042011116262203, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5245042011116262203, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -101963,6 +102168,10 @@ PrefabInstance:
     - target: {fileID: 5893483921689233455, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 68
+      objectReference: {fileID: 0}
+    - target: {fileID: 5896820233280099483, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5896820233280099483, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -103998,6 +104207,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1941889180809831859, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1305270532}
+    - targetCorrespondingSourceObject: {fileID: -3265766214092400774, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1814058043}
     - targetCorrespondingSourceObject: {fileID: -5490551285439392770, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2055753457}
@@ -106246,6 +106458,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8890700976039414880, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 59268784}
+    - targetCorrespondingSourceObject: {fileID: -8890700976039414880, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 539641618}
     - targetCorrespondingSourceObject: {fileID: -4229679273745402456, guid: fe7e906316a19b84a99d79979a50b6a8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1406732161}
@@ -108816,10 +109031,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VXR.RecordData
   title: Blood Moon
   description: Moonlight and sky turn red.
+  story: {fileID: 0}
+  alwaysAvailable: 0
   onPlay:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: BloodMoonStart
         m_Mode: 0
@@ -108834,7 +109051,7 @@ MonoBehaviour:
   onStop:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1034025584}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: VXR.RecordEffects, Assembly-CSharp
         m_MethodName: BloodMoonStop
         m_Mode: 0
@@ -127857,7 +128074,6 @@ SceneRoots:
   - {fileID: 156040954}
   - {fileID: 1858737082}
   - {fileID: 1332806740}
-  - {fileID: 1034025585}
   - {fileID: 406694511}
   - {fileID: 1849114539}
   - {fileID: 1580915066}
@@ -127865,3 +128081,4 @@ SceneRoots:
   - {fileID: 346667534}
   - {fileID: 238347996}
   - {fileID: 1952030895}
+  - {fileID: 703920965}

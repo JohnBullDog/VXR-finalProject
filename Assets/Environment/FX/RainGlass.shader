@@ -12,6 +12,7 @@ Shader "VXR/RainGlass"
         _BaseMap ("Grime (RGB film, A opacity)", 2D) = "white" {}
         _BaseColor ("Grime tint", Color) = (1, 1, 1, 1)
         _Ambient ("Ambient light on the glass", Color) = (0.035, 0.04, 0.05, 1)
+        [ToggleUI] _Rain ("Rain drops (off = plain grimy glass, e.g. inside doors)", Float) = 1
         _DropTint ("Drop tint", Color) = (0.55, 0.62, 0.7, 1)
         _DropOpacity ("Drop opacity", Range(0, 1)) = 0.35
         _StaticDensity ("Beaded drops amount", Range(0, 1)) = 0.6
@@ -58,11 +59,76 @@ Shader "VXR/RainGlass"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor, _Ambient, _DropTint;
-                half _DropOpacity, _StaticDensity, _RunningSpeed, _TrailClean, _Glint, _LightScale;
+                half _DropOpacity, _StaticDensity, _RunningSpeed, _TrailClean, _Glint, _LightScale, _Rain;
             CBUFFER_END
 
             float Hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
             float2 Hash22(float2 p) { float n = Hash21(p); return float2(n, Hash21(p + n)); }
+
+            // ---- running drops (sliding) ----
+            static const float2 RUN_CELL = float2(0.045, 0.30);   // columns 4.5 cm wide, drops ~30 cm apart
+
+            // stop-start slide distance. Always increasing, so a drop never moves back up or wraps around:
+            // mostly fast, with short pauses.
+            float Slide(float ph) { return ph - 0.15 * sin(ph * 6.2831); }
+
+            // how far (in cells) a column's conveyor has slid; speed and phase differ per column
+            float ColumnSlide(float colId, float t)
+            {
+                float colRand = Hash21(float2(colId, 3.1));
+                float speed = (0.6 + colRand * 0.8) * _RunningSpeed;
+                return Slide(t * speed * 0.35 + colRand * 10.0);
+            }
+
+            // one drop on a column's conveyor: place (conveyor coords), radius (m), vertical stretch, trail length (m)
+            void RunDrop(float colId, float id, out float h, out float qd, out float r, out float stretch, out float trailLen)
+            {
+                h = Hash21(float2(colId, id));
+                qd = id + 0.5 + (frac(h * 5.1) - 0.5) * 0.5;               // uneven spacing
+                float sz = pow(frac(h * 3.9), 2.2);                         // mostly small, some medium, the odd fat one
+                r = lerp(0.0025, 0.0095, sz);                               // 2.5 mm .. 9.5 mm
+                stretch = lerp(0.85, 0.7, sz);                              // big drops are heavier and taller
+                trailLen = lerp(0.12, 0.27, frac(h * 2.7));
+            }
+
+            // sideways meander of drop h (radius r) at world height y (metres from the column centre).
+            // Kept inside the column so big drops never get clipped at its edge.
+            float Wiggle(float y, float h, float r, float colW)
+            {
+                float w = (sin(y * 60.0 + h * 40.0) * 0.12 + (frac(h * 7.3) - 0.5) * 0.4) * colW;
+                float lim = max(colW * 0.5 - r * 1.3, 0.0);
+                return clamp(w, -lim, lim);
+            }
+
+            // merging: how much of a bead at world point c (radius beadR, metres) survives the sliding drops.
+            // A drop that runs into the bead swallows it (the bead shrinks into the drop as their edges meet),
+            // then the swept path stays clear and beads slowly re-form as the drop moves away.
+            // Checks the bead's own column and the nearer neighbour, since a drop near a column edge can reach across.
+            float BeadKept(float2 c, float beadR, float t)
+            {
+                const float2 cs = RUN_CELL;
+                float cx = c.x / cs.x;
+                float col0 = floor(cx);
+                float kept = 1.0;
+                [unroll] for (int j = 0; j < 2; j++)
+                {
+                    float colId = (j == 0) ? col0 : col0 + ((frac(cx) < 0.5) ? -1.0 : 1.0);
+                    float q = c.y / cs.y + ColumnSlide(colId, t);
+                    float sx = c.x - (colId + 0.5) * cs.x;
+                    [unroll] for (int k = 0; k < 2; k++)
+                    {
+                        float h, qd, r, stretch, trailLen;
+                        RunDrop(colId, floor(q) - k, h, qd, r, stretch, trailLen);
+                        float s = (q - qd) * cs.y;                            // bead height above the drop centre
+                        float reach = r + beadR;
+                        float side = smoothstep(reach, reach * 0.8, abs(sx - Wiggle(c.y, h, r, cs.x)));
+                        float contact = r / stretch + beadR;                  // drop's lower edge meets the bead's top
+                        float gone = smoothstep(-contact, -contact * 0.5, s) * (1.0 - smoothstep(0.05, 0.3, s));
+                        kept = min(kept, 1.0 - gone * side);
+                    }
+                }
+                return kept;
+            }
 
             // beaded drops: one per 2 cm cell, random size and lifetime. Returns coverage; grad = drop surface slope.
             float StaticDrops(float2 p, float t, out float2 grad)
@@ -71,10 +137,12 @@ Shader "VXR/RainGlass"
                 float2 id = floor(p / cs);
                 float2 f = frac(p / cs) - 0.5;
                 float2 h = Hash22(id);
-                float2 o = (h - 0.5) * 0.6;
                 float life = saturate(sin(t * (0.15 + h.x * 0.25) + h.y * 6.2831) * 1.6);   // appear / evaporate
                 float present = step(1.0 - _StaticDensity, Hash21(id + 7.7));
-                float r = lerp(0.12, 0.36, frac(h.x * 13.7)) * life * present;
+                float rMax = lerp(0.08, 0.42, pow(frac(h.x * 13.7), 1.8));                  // mostly fine beads, a few big
+                float2 o = (h - 0.5) * (1.0 - 2.0 * rMax);                                  // keep the bead inside its cell
+                float r = rMax * life * present;
+                if (r > 0.001) r *= BeadKept((id + 0.5 + o) * cs, rMax * cs, t);           // swallowed by sliding drops
                 float2 v = f - o;
                 float d = length(v);
                 float drop = smoothstep(r, r * 0.55, d);
@@ -82,38 +150,38 @@ Shader "VXR/RainGlass"
                 return drop;
             }
 
-            // running drops: columns 4.5 cm wide, cells 30 cm tall; each slides down in bursts and leaves a trail
+            // running drops: each column is a conveyor of drops that keeps sliding down without ever resetting,
+            // so a drop only goes away when it slides off the bottom of the glass, and new ones slide in from the top.
+            // Trails stay fixed on the glass and dry up behind the drop.
             float RunningDrops(float2 p, float t, out float2 grad, out float trail)
             {
-                const float2 cs = float2(0.045, 0.30);
+                const float2 cs = RUN_CELL;
                 float colId = floor(p.x / cs.x);
-                float colRand = Hash21(float2(colId, 3.1));
-                p.y += colRand * cs.y * 3.0;                                  // de-sync columns
-                float2 id = float2(colId, floor(p.y / cs.y));
-                float2 st = frac(p / cs) - 0.5;                               // -0.5..0.5 in the cell
-                float h = Hash21(id);
-                float speed = (0.6 + h * 0.8) * _RunningSpeed;
-                float ph = t * speed * 0.35 + h * 10.0;
-                // stop-start motion: mostly fast, with pauses
-                float y = frac(ph);
-                y = y + 0.12 * sin(y * 6.2831 * 2.0);
-                float dropY = 0.45 - y * 0.9;                                 // top -> bottom of the cell
-                float wiggle = sin(dropY * 18.0 + h * 40.0) * 0.12 + (frac(h * 7.3) - 0.5) * 0.4;
-                float2 m = (st - float2(wiggle, dropY)) * cs;                 // metres from the drop centre
-                float r = lerp(0.004, 0.0072, frac(h * 3.9));
-                float d = length(m * float2(1.0, 0.8));
-                float drop = smoothstep(r, r * 0.5, d);
-                grad = m / r;
+                float q = p.y / cs.y + ColumnSlide(colId, t);                 // conveyor coordinate: fixed per drop
+                float sx = (frac(p.x / cs.x) - 0.5) * cs.x;                   // metres from the column centre
 
-                // trail above the drop: a clean streak with tiny droplets in it
-                float above = step(dropY, st.y) * smoothstep(0.5, dropY, st.y);
-                float wx = abs((st.x - wiggle) * cs.x);
-                float streak = smoothstep(r * 0.9, r * 0.3, wx) * above;
-                float2 tc = float2((st.x - wiggle) * cs.x, st.y * cs.y);
-                float dotsY = frac(tc.y / 0.012) - 0.5;
-                float dots = smoothstep(0.0018, 0.0008, length(float2(tc.x, dotsY * 0.012))) * above
-                           * step(0.35, Hash21(float2(colId, floor(tc.y / 0.012))));
-                trail = streak;
+                float drop = 0, dots = 0;
+                grad = 0; trail = 0;
+                // this pixel's cell carries its drop; the cell below can carry a drop whose trail reaches up here
+                [unroll] for (int k = 0; k < 2; k++)
+                {
+                    float h, qd, r, stretch, trailLen;
+                    RunDrop(colId, floor(q) - k, h, qd, r, stretch, trailLen);
+                    float dy = (q - qd) * cs.y;                               // metres above the drop centre
+                    float yd = p.y - dy;                                      // drop centre height in the world
+
+                    float2 m = float2(sx - Wiggle(yd, h, r, cs.x), dy);
+                    float d = smoothstep(r, r * 0.5, length(m * float2(1.0, stretch)));
+                    if (d > drop) { drop = d; grad = m / r; }
+
+                    // trail above the drop: a clean streak with tiny droplets in it, following the path the drop took
+                    float above = step(0.0, dy) * smoothstep(trailLen, 0.0, dy);
+                    float wx = abs(sx - Wiggle(p.y, h, r, cs.x));
+                    trail = max(trail, smoothstep(r * 0.9, r * 0.3, wx) * above);
+                    float dotsY = (frac(p.y / 0.012) - 0.5) * 0.012;
+                    dots = max(dots, smoothstep(0.0018, 0.0008, length(float2(wx, dotsY))) * above
+                                   * step(0.35, Hash21(float2(colId, floor(p.y / 0.012)))));
+                }
                 return saturate(drop + dots * 0.8);
             }
 
@@ -145,9 +213,12 @@ Shader "VXR/RainGlass"
                 float3 t2 = float3(0, 1, 0);
                 float t = _Time.y;
 
-                float2 g1, g2; float trail;
-                float stat = StaticDrops(p, t, g1);
-                float run = RunningDrops(p, t, g2, trail);
+                float2 g1 = 0, g2 = 0; float trail = 0, stat = 0, run = 0;
+                UNITY_BRANCH if (_Rain > 0.5)                                 // material-wide, so the whole draw skips the drops
+                {
+                    stat = StaticDrops(p, t, g1);
+                    run = RunningDrops(p, t, g2, trail);
+                }
                 float wet = saturate(stat + run);
                 float2 grad = g1 * stat + g2 * run;
                 float3 dropN = normalize(n + (t1 * grad.x + t2 * grad.y) * 0.9);

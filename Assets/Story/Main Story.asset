@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3f1c0d4a67b28246914e7337f990e04, type: 3}
+  m_Name: Main Story
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.StoryGraph
+  nodes:
+  - rid: 2914211183468740608
+  - rid: 2914211183468740609
+  - rid: 2914211183468740610
+  - rid: 2914211183468740611
+  - rid: 2914211183844655104
+  references:
+    version: 2
+    RefIds:
+    - rid: 2914211183468740608
+      type: {class: StartNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: 4ac7963bf1444be2a0b7c8815dc92a4c
+        position: {x: 0, y: 160}
+        label: 
+        notes: 
+        delay: 2
+        next: cc7cf91fd9a148428c70a9182ab613af
+    - rid: 2914211183468740609
+      type: {class: PromptNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: cc7cf91fd9a148428c70a9182ab613af
+        position: {x: 361.6, y: 94.40001}
+        label: Prompt 1
+        notes: 'Example step: set the prompt video, add choices (records), and connect
+          each choice to what happens next.'
+        promptVideo: {fileID: 0}
+        choices:
+        - record: {fileID: 11400000, guid: effca640ae0117f4fa9c10f51d3b2305, type: 2}
+          recordingOverride: {fileID: 0}
+          robotAnimation: 
+          next: 
+        otherRecordsNext: 4badb37225f440be94606aad7aef4e9c
+    - rid: 2914211183468740610
+      type: {class: JumpscareNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: 4badb37225f440be94606aad7aef4e9c
+        position: {x: 785.6, y: 304.8}
+        label: 
+        notes: 
+        sound: {fileID: 0}
+        robotAnimation: 
+        holdSeconds: 1.5
+    - rid: 2914211183468740611
+      type: {class: EndingNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: a255ea514cd74bb79d02631026ed852c
+        position: {x: 1171.2, y: 32.8}
+        label: Ending A
+        notes: 
+        finalLine: {fileID: 0}
+        robotAnimation: 
+        fadeSeconds: 3
+    - rid: 2914211183844655104
+      type: {class: PromptNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: dd9dade1dfde4faea8231f6b12ec7de1
+        position: {x: 770.4, y: -40.8}
+        label: 
+        notes: 
+        promptVideo: {fileID: 0}
+        choices: []
+        otherRecordsNext: 

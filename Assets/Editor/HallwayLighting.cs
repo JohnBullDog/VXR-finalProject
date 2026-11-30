@@ -389,6 +389,8 @@ namespace VXR.EditorTools
                         m.renderQueue = (int)RenderQueue.Transparent;
                         if (m.HasProperty("_LightScale")) m.SetFloat("_LightScale", 0.2f);      // headlight on the grime
                         if (m.HasProperty("_DropOpacity")) m.SetFloat("_DropOpacity", 0.4f);
+                        // Glass_01* is only used by the doors' glass panes, which are inside: grime, no rain
+                        if (m.HasProperty("_Rain")) m.SetFloat("_Rain", m.name.Contains("Glass_01") ? 0f : 1f);
                         // glass lets the car light through
                         // URP Lit re-derives the ShadowCaster pass from _CastShadows on validation, so set both
                         if (m.HasProperty("_CastShadows")) m.SetFloat("_CastShadows", 0f);

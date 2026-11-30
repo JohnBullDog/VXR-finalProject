@@ -52,7 +52,22 @@ namespace VXR
             if (_interactable != null) _interactable.selectEntered.RemoveListener(OnSelected);
         }
 
-        void OnSelected(SelectEnterEventArgs args) => Next();
+        [Tooltip("Off: pointing at the screen and pressing does nothing (the Story Director controls the screen).")]
+        public bool manualControl = true;
+
+        void OnSelected(SelectEnterEventArgs args) { if (manualControl) Next(); }
+
+        /// <summary>Plays any clip (not just the ones in <see cref="clips"/>); null switches the screen off.</summary>
+        public void PlayVideo(VideoClip clip, bool loopClip)
+        {
+            if (_vp == null) return;
+            if (clip == null) { TurnOff(); return; }
+            _current = -1;
+            _vp.clip = clip;
+            _vp.isLooping = loopClip;
+            _vp.Play();
+            SetScreenOn(true);
+        }
 
         /// <summary>Plays clip i (wraps around).</summary>
         public void PlayClip(int i)

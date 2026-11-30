@@ -23,6 +23,10 @@ namespace VXR
         RecordSocketInteractor _socket;
         RecordData _playing;
         public RecordData Playing => _playing;
+        public RecordSocketInteractor Socket => _socket != null ? _socket : GetComponent<RecordSocketInteractor>();
+
+        /// <summary>A record was put on the turntable (used by the Story Director).</summary>
+        public event System.Action<RecordData> RecordSeated;
 
         void Awake()
         {
@@ -57,6 +61,7 @@ namespace VXR
             if (record == null) return;
             record.onPlay.Invoke();
             onRecordStarted.Invoke(record.title);
+            RecordSeated?.Invoke(record);
         }
 
         public void Stop()

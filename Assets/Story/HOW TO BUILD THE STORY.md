@@ -1,0 +1,102 @@
+# Building the story
+
+The story is a graph of **steps**. You edit it in the **Story Graph** window, with no code involved.
+
+**The loop:** the computer plays a prompt video → the player puts a record on the turntable → the record locks in place and the robot plays that record's recording → the story moves on:
+
+- **Right record:** the next prompt plays.
+- **Wrong record:** jumpscare, then game over.
+- **End of a branch:** the robot plays a final line, then the screen fades to black and stays there.
+
+A prompt can have several right records, and each one can lead to a different branch.
+
+## First-time setup (once per scene)
+
+1. Open the Hallway scene.
+2. **VXR > Story > Set Up Story In Open Scene**. This:
+   - switches off the old demo records,
+   - creates the **Story Director**, which connects the turntable, the computer screen, the robot dummy and the screen fade,
+   - creates `Assets/Story/Main Story` with an example step.
+3. Save the scene.
+
+## Opening the story
+
+Double-click `Assets/Story/Main Story`, or use **VXR > Story > Story Graph Editor**.
+
+- **Add a step:** right-click the canvas, or use the **+ Prompt / + Jumpscare / + Ending** buttons.
+- **Connect steps:** drag from an output on the right side of a step to the **In** on the left side of another step.
+- **Delete a step or connection:** select it and press Delete.
+- Undo (Ctrl+Z) works for everything.
+- **Check story** lists anything that's missing or broken. Click a line to jump to that step.
+- In **Play mode**, the step that's running has a yellow outline.
+
+## The steps
+
+| Step | What it does | What you fill in |
+|---|---|---|
+| **Start** | The story begins here when the scene loads. | Delay in seconds. Connect **Begin** to the first prompt. |
+| **Prompt** | The computer loops a video until a record is put on. | The prompt video (put your hint or context in the video). Then one **choice** per record that matters at this step. |
+| **Jumpscare** | The robot lunges at the player, then fade to black: game over. | Optional sound and robot animation. |
+| **Ending** | The robot plays a final line, then fade to black, and the game stays there. | The final line recording. |
+
+### Choices (on a Prompt)
+
+Click **+ Add choice** and fill in:
+
+- **Record:** which record picks this choice.
+- **Recording override** (optional): play a different recording than the record's usual one, for this prompt only.
+- **Robot animation** (optional): an Animator trigger name.
+
+Each choice gets its own output on the right side of the step. Connect it to where the story goes next:
+
+- **Right answer:** connect it to the next Prompt.
+- **Several right answers:** give each one its own next Prompt to make branches, or connect them all to the same Prompt.
+- **Wrong answer:** connect it to a Jumpscare, or leave it unconnected. **An unconnected output counts as wrong.**
+
+**Other records** handles any record the prompt doesn't list:
+
+- Leave it unconnected for a jumpscare.
+- Connect it back to the same prompt to play the recording and keep waiting.
+- Or connect it anywhere else.
+
+## Records
+
+Each record has two parts:
+
+1. **A Story Record asset**, which holds the title and the recording of a past event. Create one with right-click > Create > VXR Story > Record, or let the next step make it for you.
+2. **The record model in the scene.** Place the model wherever you like, select it, then **GameObject > VXR > Make Story Record**. This makes it grabbable and playable, and creates its Story Record in `Assets/Story/Records`.
+
+Then on the model's **Record Data**:
+
+- **Story:** which Story Record it is.
+- **Always Available:**
+  - Ticked: it's in the scene from the start and can be played at any time.
+  - Unticked: it stays hidden until a prompt that lists it starts, and then it stays out.
+
+Set the record's recording on its **Story Record asset**, not on the model.
+
+## The robot
+
+The **Story Robot** component is on the robot. While there's no Animator, the dummy bobs while talking and lunges for the jumpscare.
+
+When the real model is ready:
+
+1. Add **Story Robot** to the model, then drag the model into the Story Director's **Robot** field.
+2. Drag the model's Animator into the **Animator** field.
+3. Make the Animator Controller use these triggers, or type your own names into the fields: **Talk**, **Idle** (fired when a recording ends) and **Jumpscare**.
+
+Choices and records can also name their own trigger, for a different animation per recording.
+
+Recordings play from the robot's **Voice** audio source. Move it to the mouth.
+
+## Story Director settings
+
+On the **Story Director** object:
+
+- **Default jumpscare sound:** used when a Jumpscare step has no sound. While it's empty, a generated placeholder noise plays.
+- **Screen off while robot talks.**
+- **Events** to hook extra effects (lights, sounds) onto a step starting, game over, or an ending.
+
+## Testing without audio or video
+
+Missing recordings make the robot wait 3 seconds in silence, and a prompt with no video leaves the screen off. That means you can lay out and play through the whole story before the recordings and videos exist. **Check story** lists everything that's still missing.
