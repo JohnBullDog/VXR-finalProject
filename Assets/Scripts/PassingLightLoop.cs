@@ -11,6 +11,9 @@ namespace VXR
         public Light spot;
         [Tooltip("Optional car model; hidden while waiting between passes.")]
         public GameObject car;
+        [Tooltip("Optional engine/tyre loop that rides on the car (3D, with doppler); plays only while it drives.")]
+        public AudioSource engine;
+        [Range(0, 1)] public float engineVolume = 0.8f;
 
         [Header("Path (world space, along the road)")]
         public Vector3 start = new Vector3(-7.6f, -0.3f, 40f);
@@ -83,6 +86,11 @@ namespace VXR
         {
             if (spot) spot.enabled = on;
             if (car) car.SetActive(on);
+            if (engine && Application.isPlaying)
+            {
+                if (on) { engine.time = Random.value * (engine.clip ? engine.clip.length : 0f); engine.Play(); }
+                else engine.Stop();
+            }
         }
 
         /// <summary>Puts the car/light at fraction u (0..1) of its pass. Also used by the editor preview.</summary>
@@ -90,6 +98,11 @@ namespace VXR
         {
             if (spot == null) spot = GetComponentInChildren<Light>();
             transform.position = Vector3.Lerp(start, end, Mathf.Clamp01(u));
+            if (engine)   // fade the engine in/out at the ends of the road, like the headlight
+            {
+                float de = Vector3.Distance(start, end) * Mathf.Min(u, 1f - u);
+                engine.volume = engineVolume * Mathf.SmoothStep(0f, 1f, fadeDistance > 0 ? de / (fadeDistance * 1.5f) : 1f);
+            }
             Vector3 travel = end - start;
             if (travel.sqrMagnitude > 1e-6f)
                 transform.rotation = Quaternion.LookRotation(new Vector3(travel.x, 0f, travel.z).normalized, Vector3.up);

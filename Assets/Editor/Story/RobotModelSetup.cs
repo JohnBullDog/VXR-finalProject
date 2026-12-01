@@ -1,0 +1,263 @@
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using VXR.Story;
+
+namespace VXR.EditorTools.Story
+{
+    /// <summary>
+    /// Swaps the seated dummy (Character_Placeholder) for the rigged robot in Assets/Characters/Robot:
+    /// configures the model/animation/texture imports, builds the material and Animator Controller,
+    /// places the robot where the dummy sat and moves the Story Robot component (and its voice) onto it.
+    /// Seated = first frame of the Mixamo "Stand Up" clip; Jumpscare = "Superhuman Choke Lift".
+    /// </summary>
+    public static class RobotModelSetup
+    {
+        const string Root = "Assets/Characters/Robot";
+        const string ModelPath = Root + "/Robot.fbx";
+        const string ChokePath = Root + "/Animations/Robot_ChokeLift.fbx";
+        const string StandPath = Root + "/Animations/Robot_StandUp.fbx";
+        const string MaterialPath = Root + "/Robot.mat";
+        const string ControllerPath = Root + "/Robot.controller";
+        const string PlaceholderName = "Character_Placeholder";
+        const string RobotName = "Robot";
+
+        [MenuItem("VXR/Story/Replace Dummy With Robot Model", false, 22)]
+        public static void Menu()
+        {
+            string log = Run();
+            EditorUtility.DisplayDialog("Robot model", log + "\nSave the scene to keep this.", "OK");
+        }
+
+        /// <summary>Unity.exe -batchmode -quit -projectPath &lt;project&gt; -executeMethod VXR.EditorTools.Story.RobotModelSetup.Batch</summary>
+        public static void Batch()
+        {
+            int code = 0;
+            try
+            {
+                var scene = EditorSceneManager.OpenScene("Assets/Scenes/Hallway.unity");
+                Debug.Log("[Robot] " + Run());
+                EditorSceneManager.SaveScene(scene);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[Robot] BATCH OK, scene saved");
+            }
+            catch (System.Exception e) { Debug.LogError("[Robot] failed: " + e); code = 1; }
+            EditorApplication.Exit(code);
+        }
+
+        public static string Run()
+        {
+            var log = new System.Text.StringBuilder();
+            ConfigureImports();
+            var mat = BuildMaterial();
+            var controller = BuildController();
+            log.AppendLine("imports, material and Animator Controller ready");
+
+            // ---- scene
+            var placeholder = FindInScene(PlaceholderName);
+            if (placeholder == null) throw new System.Exception("Character_Placeholder not found in the open scene");
+            Undo.RecordObject(placeholder, "Hide dummy");
+            placeholder.SetActive(true);   // needed for its bounds (a re-run finds it hidden)
+            // the current Story Robot (on the dummy, or on a robot from an earlier run): keep its settings and voice
+            var oldRobot = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
+            string talkT = "Talk", idleT = "Idle", scareT = "Jumpscare"; Transform target = null; float silent = 3f; AudioSource voice = null;
+            if (oldRobot != null)
+            {
+                talkT = oldRobot.talkTrigger; idleT = oldRobot.idleTrigger; scareT = oldRobot.jumpscareTrigger;
+                target = oldRobot.jumpscareTarget; silent = oldRobot.silentRecordingSeconds; voice = oldRobot.voice;
+                if (voice != null) Undo.SetTransformParent(voice.transform, placeholder.transform, "Robot voice");
+                if (oldRobot.gameObject.name == RobotName && oldRobot.GetComponent<Animator>() != null)
+                    Undo.DestroyObjectImmediate(oldRobot.gameObject);   // rebuild cleanly
+                else
+                    Undo.DestroyObjectImmediate(oldRobot);
+            }
+
+            var modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            var robotGo = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset, placeholder.scene);
+            robotGo.name = RobotName;
+            Undo.RegisterCreatedObjectUndo(robotGo, "Robot model");
+            foreach (var r in robotGo.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mat;
+            foreach (var smr in robotGo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.updateWhenOffscreen = false;
+                smr.lightProbeUsage = LightProbeUsage.BlendProbes;
+                smr.quality = SkinQuality.Bone2;  // Quest
+            }
+
+            var animator = robotGo.GetComponent<Animator>() ?? robotGo.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.avatar = AssetDatabase.LoadAllAssetsAtPath(ModelPath).OfType<Avatar>().First();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            // place it where the dummy sits: feet on the dummy's floor, facing the same way (toward the player)
+            var phBounds = placeholder.GetComponentInChildren<Renderer>().bounds;
+            robotGo.transform.SetPositionAndRotation(new Vector3(phBounds.center.x, phBounds.min.y, phBounds.center.z),
+                                                     Quaternion.LookRotation(Vector3.back, Vector3.up));
+            var seated = AssetDatabase.LoadAllAssetsAtPath(StandPath).OfType<AnimationClip>().First(c => c.name == "Seated");
+            var b = PosedBounds(robotGo, seated);
+            var p = robotGo.transform.position;
+            robotGo.transform.position = p + new Vector3(phBounds.center.x - b.center.x, phBounds.min.y - b.min.y, phBounds.center.z - b.center.z);
+            log.AppendLine($"robot placed at {robotGo.transform.position:F2}, seated size {b.size:F2} (dummy {phBounds.size:F2})");
+
+            // ---- move the Story Robot onto the model
+            var robot = Undo.AddComponent<StoryRobot>(robotGo);
+            robot.talkTrigger = talkT; robot.idleTrigger = idleT; robot.jumpscareTrigger = scareT;
+            robot.jumpscareTarget = target; robot.silentRecordingSeconds = silent; robot.voice = voice;
+            robot.animator = animator;
+            log.AppendLine(SceneAudioSetup.SetUpRobot(robot));   // servo sounds + jumpscare scream
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (robot.voice != null && head != null)
+            {
+                Undo.SetTransformParent(robot.voice.transform, head, "Robot voice");
+                robot.voice.transform.localPosition = Vector3.zero;
+                robot.voice.transform.position = head.position + robotGo.transform.forward * 0.08f + Vector3.up * 0.05f;
+            }
+
+            var director = Object.FindFirstObjectByType<StoryDirector>(FindObjectsInactive.Include);
+            if (director != null) { Undo.RecordObject(director, "Robot model"); director.robot = robot; EditorUtility.SetDirty(director); }
+            log.AppendLine(director != null ? "Story Director now uses the robot" : "WARNING: no Story Director in the scene");
+
+            Undo.RecordObject(placeholder, "Hide dummy");
+            placeholder.SetActive(false);
+            log.AppendLine("dummy hidden (Character_Placeholder is inactive; re-enable it to get it back)");
+
+            EditorSceneManager.MarkSceneDirty(robotGo.scene);
+            Selection.activeGameObject = robotGo;
+            return log.ToString();
+        }
+
+        // ------------------------------------------------------------------ assets
+
+        static void ConfigureImports()
+        {
+            Tex(Root + "/Textures/Robot_BaseColor.png", true, TextureImporterType.Default, 2048);
+            Tex(Root + "/Textures/Robot_Normal.png", false, TextureImporterType.NormalMap, 2048);
+            Tex(Root + "/Textures/Robot_MetallicSmoothness.png", false, TextureImporterType.Default, 2048);
+            Tex(Root + "/Textures/Robot_Emission.png", true, TextureImporterType.Default, 1024);
+
+            var m = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
+            m.animationType = ModelImporterAnimationType.Human;
+            m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            m.importAnimation = false;
+            m.materialImportMode = ModelImporterMaterialImportMode.None;
+            m.importCameras = m.importLights = false;
+            m.SaveAndReimport();
+
+            Anim(ChokePath, "ChokeLift", 0, -1, false);
+            Anim(StandPath, "Seated", 0, 1, true);
+        }
+
+        static void Tex(string path, bool srgb, TextureImporterType type, int size)
+        {
+            var t = (TextureImporter)AssetImporter.GetAtPath(path);
+            t.textureType = type;
+            t.sRGBTexture = srgb;
+            t.maxTextureSize = size;
+            t.mipmapEnabled = true;
+            t.alphaIsTransparency = false;
+            t.SaveAndReimport();
+        }
+
+        /// <summary>Humanoid clip, kept in place (root motion baked into the pose).</summary>
+        static void Anim(string path, string clipName, float first, float last, bool loop)
+        {
+            var m = (ModelImporter)AssetImporter.GetAtPath(path);
+            m.animationType = ModelImporterAnimationType.Human;
+            m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            m.importAnimation = true;
+            m.materialImportMode = ModelImporterMaterialImportMode.None;
+            m.importCameras = m.importLights = false;
+            var src = m.defaultClipAnimations.First();
+            src.name = clipName;
+            src.firstFrame = first;
+            if (last >= 0) src.lastFrame = last;
+            src.loopTime = loop;
+            src.loopPose = false;
+            src.lockRootRotation = true;  src.keepOriginalOrientation = true;
+            src.lockRootHeightY = true;   src.keepOriginalPositionY = true;
+            src.lockRootPositionXZ = true; src.keepOriginalPositionXZ = true;
+            m.clipAnimations = new[] { src };
+            m.SaveAndReimport();
+        }
+
+        static Material BuildMaterial()
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mat, MaterialPath); }
+            mat.shader = Shader.Find("Universal Render Pipeline/Lit");
+            Texture2D L(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Textures/" + n);
+            mat.SetTexture("_BaseMap", L("Robot_BaseColor.png"));
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetTexture("_MetallicGlossMap", L("Robot_MetallicSmoothness.png"));
+            mat.SetFloat("_Smoothness", 1f);
+            mat.SetFloat("_SmoothnessTextureChannel", 0);   // metallic alpha
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.SetTexture("_BumpMap", L("Robot_Normal.png"));
+            mat.SetFloat("_BumpScale", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.SetTexture("_EmissionMap", L("Robot_Emission.png"));
+            mat.SetColor("_EmissionColor", Color.white * 1.5f);
+            mat.EnableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return mat;
+        }
+
+        static AnimatorController BuildController()
+        {
+            AssetDatabase.DeleteAsset(ControllerPath);
+            var c = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            foreach (var p in new[] { "Talk", "Idle", "Jumpscare" }) c.AddParameter(p, AnimatorControllerParameterType.Trigger);
+            var sm = c.layers[0].stateMachine;
+            var seatedClip = AssetDatabase.LoadAllAssetsAtPath(StandPath).OfType<AnimationClip>().First(x => x.name == "Seated");
+            var chokeClip = AssetDatabase.LoadAllAssetsAtPath(ChokePath).OfType<AnimationClip>().First(x => x.name == "ChokeLift");
+
+            var seated = sm.AddState("Seated", new Vector3(300, 0));
+            seated.motion = seatedClip;
+            var talk = sm.AddState("Talk", new Vector3(300, 100));   // seated while the recording plays
+            talk.motion = seatedClip;
+            var scare = sm.AddState("Jumpscare", new Vector3(300, 220));
+            scare.motion = chokeClip;
+            scare.speed = 1.15f;
+            sm.defaultState = seated;
+
+            void AnyTo(AnimatorState to, string trigger, float dur, float offset)
+            {
+                var t = sm.AddAnyStateTransition(to);
+                t.AddCondition(AnimatorConditionMode.If, 0, trigger);
+                t.hasExitTime = false; t.duration = dur; t.offset = offset; t.canTransitionToSelf = false;
+            }
+            AnyTo(scare, "Jumpscare", 0f, 0.1f);    // skip the wind-up: the hand is already coming out
+            AnyTo(talk, "Talk", 0.2f, 0f);
+            AnyTo(seated, "Idle", 0.2f, 0f);
+            AssetDatabase.SaveAssets();
+            return c;
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        static Bounds PosedBounds(GameObject go, AnimationClip clip)
+        {
+            clip.SampleAnimation(go, 0f);
+            var smr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            var mesh = new Mesh();
+            smr.BakeMesh(mesh, true);
+            var verts = mesh.vertices;
+            var m = smr.transform.localToWorldMatrix;
+            var b = new Bounds(m.MultiplyPoint3x4(verts[0]), Vector3.zero);
+            foreach (var v in verts) b.Encapsulate(m.MultiplyPoint3x4(v));
+            Object.DestroyImmediate(mesh);
+            return b;
+        }
+
+        static GameObject FindInScene(string name) =>
+            Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                  .Where(t => t.name == name).Select(t => t.gameObject).FirstOrDefault();
+    }
+}

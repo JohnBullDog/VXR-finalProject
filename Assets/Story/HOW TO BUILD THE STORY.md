@@ -77,17 +77,18 @@ Set the record's recording on its **Story Record asset**, not on the model.
 
 ## The robot
 
-The **Story Robot** component is on the robot. While there's no Animator, the dummy bobs while talking and lunges for the jumpscare.
+The robot is the rigged Mixamo model in `Assets/Characters/Robot` (the old dummy, `Hallway/Character_Placeholder`, is still in the scene but switched off). **VXR > Story > Replace Dummy With Robot Model** sets it up, and you can run it again to rebuild it:
 
-When the real model is ready:
+- `Robot.fbx`: the model (Humanoid). `Robot.mat`: URP Lit with the robot's textures (2048 for Quest).
+- `Animations/Robot_StandUp.fbx`: its first frame is the **Seated** pose (idle and talking).
+- `Animations/Robot_ChokeLift.fbx`: **ChokeLift**, the jumpscare.
+- `Robot.controller`: the states **Seated**, **Talk** and **Jumpscare**, with the triggers **Talk**, **Idle** and **Jumpscare**.
 
-1. Add **Story Robot** to the model, then drag the model into the Story Director's **Robot** field.
-2. Drag the model's Animator into the **Animator** field.
-3. Make the Animator Controller use these triggers, or type your own names into the fields: **Talk**, **Idle** (fired when a recording ends) and **Jumpscare**.
+For the jumpscare, the robot appears about an arm's length in front of the player (**Animated Stop Distance**), grabs them by the throat and lifts. **Animated Jumpscare Seconds** is how long it plays before the Jumpscare step's hold and fade start.
 
-Choices and records can also name their own trigger, for a different animation per recording.
+To add another Mixamo animation: copy the FBX into `Animations/`, set its Rig to **Humanoid**, add a state for it in `Robot.controller` with a trigger, and type that trigger into a choice or record. (Running the menu item again rebuilds `Robot.controller`, so add states after your last run, or add them to `RobotModelSetup.cs`.) Choices and records can name their own trigger, for a different animation per recording.
 
-Recordings play from the robot's **Voice** audio source. Move it to the mouth.
+Recordings play from the robot's **Voice** audio source, which is attached to its head bone.
 
 ## Restart and Continue
 
