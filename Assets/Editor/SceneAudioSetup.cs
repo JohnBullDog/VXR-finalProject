@@ -159,6 +159,7 @@ namespace VXR.EditorTools
             {
                 Undo.RecordObject(director, "Robot sounds");
                 director.defaultJumpscareSound = Clip("Robot_Jumpscare.wav");
+                if (Clip("Record_Scratch.wav") != null) director.escapeSound = Clip("Record_Scratch.wav");
                 EditorUtility.SetDirty(director);
             }
             return "robot: servo sounds on " + parent.name + ", jumpscare scream set as the Story Director's default";

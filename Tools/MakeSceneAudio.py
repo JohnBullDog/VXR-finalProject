@@ -220,5 +220,21 @@ def car():
     write("Car_Pass_Loop.wav", loopify(band(engine, 30, 2000) * 0.6 + exhaust + tyres, 1.0), 0.85)
 
 
+# ------------------------------------------------------------------ 6. record pulled off mid-recording
+
+def record_scratch():
+    # needle dragged across the groove + the voice signal dropping out in a burst of static
+    sec = 0.9
+    n = int(sec * SR)
+    t = np.arange(n) / SR
+    speed = np.interp(t, [0, 0.08, 0.25, 0.5, 0.9], [1.0, -2.2, 1.6, 0.2, 0.0])
+    ph = np.cumsum(np.abs(speed)) / SR
+    groove = band(noise(sec), 300, 5000) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 9 * ph)))
+    zip_ = np.sin(2 * np.pi * np.cumsum(900 * np.abs(speed) + 120) / SR) * 0.5
+    x = (groove + zip_) * np.abs(speed).clip(0, 1.5) * np.exp(-t / 0.35)
+    static = band(noise(sec), 2000, 10000) * np.exp(-np.maximum(t - 0.25, 0) / 0.15) * (t > 0.2) * 0.5
+    write("Record_Scratch.wav", x + static, 0.85)
+
+
 if __name__ == "__main__":
-    rain(); light_hum(); light_tick(); city(); robot(); car()
+    rain(); light_hum(); light_tick(); city(); robot(); car(); record_scratch()

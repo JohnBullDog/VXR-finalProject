@@ -39,11 +39,40 @@ namespace VXR.Story
         [Tooltip("Seconds to fade back in when the player presses Continue.")]
         public float continueFadeInSeconds = 1f;
 
+        [Header("Pull the record to escape")]
+        [Tooltip("For a moment after a record goes on, the player can pull it off again. Pulling a wrong one " +
+                 "(one that leads to a jumpscare) in time cancels the jumpscare and the prompt comes back. Any record " +
+                 "can be pulled in that window, so the lock doesn't give the answer away. Nothing on screen shows the window.")]
+        public bool allowEscape = true;
+        [Tooltip("Seconds to pull the record on the first mistake.")]
+        public float firstEscapeWindow = 5f;
+        [Tooltip("The window shrinks evenly with each mistake and is gone at this mistake.")]
+        public int mistakesUntilNoWindow = 5;
+        [Tooltip("Played at the turntable when a record is pulled while the robot plays it (e.g. a record scratch).")]
+        public AudioClip escapeSound;
+        [Tooltip("Optional robot Animator trigger when its recording is cut off (e.g. a glitch). Empty = Idle.")]
+        public string escapeRobotAnimation;
+        [Tooltip("Seconds before the prompt comes back after a pulled record.")]
+        public float escapeReturnDelay = 1.2f;
+
+        /// <summary>Wrong records played so far (pulled in time or not). Kept through Continue, reset by Restart.</summary>
+        public int Mistakes { get; private set; }
+
+        /// <summary>Seconds the player has to pull a record when it would be mistake number <paramref name="mistake"/>.</summary>
+        public float EscapeWindow(int mistake)
+        {
+            int last = Mathf.Max(2, mistakesUntilNoWindow);
+            if (!allowEscape || mistake >= last) return 0f;
+            return firstEscapeWindow * (last - Mathf.Max(1, mistake)) / (last - 1f);
+        }
+
         [Header("Events (optional, for extra effects)")]
         [Tooltip("Fires with the step's label whenever a new step starts.")]
         public UnityEvent<string> onStepStarted = new UnityEvent<string>();
         public UnityEvent onGameOver = new UnityEvent();
         public UnityEvent onEnding = new UnityEvent();
+        [Tooltip("Fires when the player pulls a record in time; true if it was a wrong one (a jumpscare escaped).")]
+        public UnityEvent<bool> onRecordPulled = new UnityEvent<bool>();
 
         enum State { NotStarted, WaitingForRecord, RobotPlaying, Finished }
         State _state;
@@ -144,16 +173,58 @@ namespace VXR.Story
                            : record.story != null ? record.story.recording : null;
             string anim = !string.IsNullOrEmpty(choice?.robotAnimation) ? choice.robotAnimation
                         : record.story != null ? record.story.robotAnimation : null;
+            var cues = choice != null && choice.robotCues != null && choice.robotCues.Count > 0 ? choice.robotCues
+                     : record.story != null ? record.story.robotCues : null;
             string next = choice != null ? choice.next : prompt.otherRecordsNext;
+            bool wrong = LeadsToJumpscare(next);
+            float window = EscapeWindow(Mistakes + 1);   // same window for right and wrong records: no tells
+            if (wrong) Mistakes++;
             Debug.Log($"[Story] played \"{(record.story != null ? record.story.DisplayName : record.name)}\" " +
-                      (choice != null ? "(listed choice)" : "(not listed: Other records)"), record);
+                      (choice != null ? "(listed choice)" : "(not listed: Other records)") +
+                      (wrong ? $", wrong: mistake {Mistakes}" : "") + $", pull window {window:0.##} s", record);
+
+            if (window <= 0f) Lock(record, true);
+            else Lock(record, false);
 
             if (screenOffWhileRobotTalks && computer != null) computer.TurnOff();
-            if (robot != null) yield return robot.Speak(clip, anim);
-            else if (clip != null) yield return new WaitForSeconds(clip.length);
+            bool done = false;
+            var speaking = StartCoroutine(SpeakThen(clip, anim, cues, () => done = true));
+
+            bool locked = window <= 0f;
+            for (float t = 0f; !done; t += Time.deltaTime)
+            {
+                if (!locked && recordPlayer.Playing != record)
+                {
+                    // pulled off in time: cut the robot off and give the prompt back
+                    StopCoroutine(speaking);
+                    if (robot != null) robot.StopSpeaking(escapeRobotAnimation);
+                    if (escapeSound != null) AudioSource.PlayClipAtPoint(escapeSound, recordPlayer.transform.position, 0.9f);
+                    Debug.Log($"[Story] record pulled after {t:0.0} s" + (wrong ? ": jumpscare escaped" : ""), record);
+                    onRecordPulled.Invoke(wrong);
+                    if (escapeReturnDelay > 0) yield return new WaitForSeconds(escapeReturnDelay);
+                    StartPrompt(prompt);
+                    yield break;
+                }
+                if (!locked && t >= window) { Lock(record, true); locked = true; }
+                yield return null;
+            }
 
             Lock(record, false);
             Go(next, prompt);
+        }
+
+        IEnumerator SpeakThen(AudioClip clip, string anim, IList<RobotCue> cues, System.Action whenDone)
+        {
+            if (robot != null) yield return robot.Speak(clip, anim, cues);
+            else if (clip != null) yield return new WaitForSeconds(clip.length);
+            whenDone();
+        }
+
+        /// <summary>A wrong answer: the output goes to a Jumpscare step, or nowhere (which also means jumpscare).</summary>
+        bool LeadsToJumpscare(string guid)
+        {
+            var node = story.Find(guid);
+            return node == null || node is JumpscareNode;
         }
 
         IEnumerator RunJumpscare(JumpscareNode j)
@@ -212,7 +283,7 @@ namespace VXR.Story
             _state = State.Finished;
             SetAccepting(false);
             if (computer != null) computer.TurnOff();
-            if (robot != null) yield return robot.Speak(e.finalLine, e.robotAnimation);
+            if (robot != null) yield return robot.Speak(e.finalLine, e.robotAnimation, e.robotCues);
             else if (e.finalLine != null) yield return new WaitForSeconds(e.finalLine.length);
             onEnding.Invoke();
             if (fader != null) yield return fader.FadeOut(e.fadeSeconds);

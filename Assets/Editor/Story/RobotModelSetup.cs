@@ -25,6 +25,25 @@ namespace VXR.EditorTools.Story
         const string PlaceholderName = "Character_Placeholder";
         const string RobotName = "Robot";
 
+        /// <summary>After adding/removing FBX files in Characters/Robot/Animations: rebuild the Animator Controller only.</summary>
+        [MenuItem("VXR/Story/Rebuild Robot Animations", false, 23)]
+        public static void RebuildAnimations()
+        {
+            ConfigureImports();
+            var controller = BuildController();
+            var robot = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
+            if (robot != null && robot.animator != null)
+            {
+                Undo.RecordObject(robot.animator, "Robot animations");
+                robot.animator.runtimeAnimatorController = controller;
+                EditorSceneManager.MarkSceneDirty(robot.gameObject.scene);
+            }
+            var triggers = controller.parameters.Select(p => p.name);
+            string msg = "Robot animation triggers: " + string.Join(", ", triggers);
+            Debug.Log("[Robot] " + msg);
+            if (!Application.isBatchMode) EditorUtility.DisplayDialog("Robot animations", msg + "\n\nSave the scene to keep this.", "OK");
+        }
+
         [MenuItem("VXR/Story/Replace Dummy With Robot Model", false, 22)]
         public static void Menu()
         {
@@ -149,6 +168,7 @@ namespace VXR.EditorTools.Story
 
             Anim(ChokePath, "ChokeLift", 0, -1, false);
             Anim(StandPath, "Seated", 0, 1, true);
+            foreach (var (path, clip, loop) in ExtraAnimations()) Anim(path, clip, 0, -1, loop);
         }
 
         static void Tex(string path, bool srgb, TextureImporterType type, int size)
@@ -236,11 +256,46 @@ namespace VXR.EditorTools.Story
             AnyTo(scare, "Jumpscare", 0f, 0.1f);    // skip the wind-up: the hand is already coming out
             AnyTo(talk, "Talk", 0.2f, 0f);
             AnyTo(seated, "Idle", 0.2f, 0f);
+
+            // every other FBX in Animations/ = a state + a trigger of the same name (for the story's animation cues).
+            // One-shots go back to sitting when they finish; *_Loop clips hold until the next trigger.
+            int row = 0;
+            foreach (var (path, clipName, loop) in ExtraAnimations())
+            {
+                var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(x => x.name == clipName);
+                if (clip == null) { Debug.LogWarning("[Robot] no clip in " + path); continue; }
+                c.AddParameter(clipName, AnimatorControllerParameterType.Trigger);
+                var st = sm.AddState(clipName, new Vector3(620, 40 * row++));
+                st.motion = clip;
+                AnyTo(st, clipName, 0.25f, 0f);
+                if (!loop)
+                {
+                    var back = st.AddTransition(seated);
+                    back.hasExitTime = true; back.exitTime = 0.92f; back.duration = 0.3f;
+                }
+            }
             AssetDatabase.SaveAssets();
             return c;
         }
 
         // ------------------------------------------------------------------ helpers
+
+        /// <summary>
+        /// Extra animations: every FBX in Animations/ besides Stand Up and Choke Lift. The trigger/state name is the
+        /// file name without "Robot_" (Robot_ShakeHead.fbx -> ShakeHead); a name ending in _Loop loops.
+        /// </summary>
+        static System.Collections.Generic.IEnumerable<(string path, string clip, bool loop)> ExtraAnimations()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { Root + "/Animations" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path == ChokePath || path == StandPath || !path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)) continue;
+                var name = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (name.StartsWith("Robot_")) name = name.Substring(6);
+                name = new string(name.Where(ch => char.IsLetterOrDigit(ch) || ch == '_').ToArray());
+                yield return (path, name, name.EndsWith("_Loop"));
+            }
+        }
 
         static Bounds PosedBounds(GameObject go, AnimationClip clip)
         {

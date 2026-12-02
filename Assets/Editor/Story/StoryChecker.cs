@@ -59,10 +59,18 @@ namespace VXR.EditorTools.Story
                         Warn(p, $"{which} (\"{c.record.DisplayName}\") isn't connected, so it counts as wrong (jumpscare).");
                     if (c.recordingOverride == null && c.record.recording == null)
                         Warn(p, $"{which}: \"{c.record.DisplayName}\" has no recording yet (the robot waits a few seconds in silence).");
+                    var clip = c.recordingOverride != null ? c.recordingOverride : c.record.recording;
+                    var cues = c.robotCues != null && c.robotCues.Count > 0 ? c.robotCues : c.record.robotCues;
+                    CheckAnimations(p, $"{which} (\"{c.record.DisplayName}\")", c.robotAnimation, cues, clip, Warn);
                 }
             }
             foreach (var e in nodes.OfType<EndingNode>())
+            {
                 if (e.finalLine == null) Warn(e, "No final line recording yet.");
+                CheckAnimations(e, "Final line", e.robotAnimation, e.robotCues, e.finalLine, Warn);
+            }
+            foreach (var j in nodes.OfType<JumpscareNode>())
+                CheckAnimations(j, "Jumpscare", j.robotAnimation, null, null, Warn);
 
             // the open scene's records
             var sceneRecords = Object.FindObjectsByType<RecordData>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -79,6 +87,24 @@ namespace VXR.EditorTools.Story
             if (director == null) Warn(null, "The open scene has no Story Director (VXR > Story > Set Up Story In Open Scene).");
             else if (director.story != graph) Warn(null, $"The scene's Story Director plays \"{(director.story ? director.story.name : "nothing")}\", not this story.");
             return list;
+        }
+
+        /// <summary>Animation triggers the robot doesn't have, and cues past the end of the recording.</summary>
+        static void CheckAnimations(StoryNode n, string what, string start, IList<RobotCue> cues, AudioClip clip,
+                                    System.Action<StoryNode, string> warn)
+        {
+            var triggers = RobotCueDrawer.Triggers();
+            if (triggers.Count == 0) return;   // no robot Animator to check against
+            if (!string.IsNullOrEmpty(start) && !triggers.Contains(start))
+                warn(n, $"{what}: the robot has no animation trigger \"{start}\".");
+            if (cues == null) return;
+            foreach (var cue in cues.Where(c => c != null))
+            {
+                if (string.IsNullOrEmpty(cue.trigger)) warn(n, $"{what}: an animation cue at {cue.time:0.#} s has no trigger.");
+                else if (!triggers.Contains(cue.trigger)) warn(n, $"{what}: the robot has no animation trigger \"{cue.trigger}\" (cue at {cue.time:0.#} s).");
+                if (clip != null && cue.time > clip.length)
+                    warn(n, $"{what}: the cue at {cue.time:0.#} s is after the recording ends ({clip.length:0.#} s), so it never plays.");
+            }
         }
 
         static IEnumerable<string> Outputs(StoryNode n)

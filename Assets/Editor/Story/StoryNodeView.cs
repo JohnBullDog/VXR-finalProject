@@ -63,8 +63,9 @@ namespace VXR.EditorTools.Story
             {
                 StartNode _ => "The story begins here when the scene loads.",
                 PromptNode _ => "The computer loops the video until the player puts a record on. " +
-                                "Each choice: which record, what the robot plays, and where it leads. " +
-                                "A choice that isn't connected counts as wrong (jumpscare).",
+                                "Each choice: which record, what the robot plays (and how it moves), and where it leads. " +
+                                "A choice that isn't connected counts as wrong (jumpscare); the player can still " +
+                                "escape it by pulling the record in time.",
                 JumpscareNode _ => "The robot lunges at the player, then the screen fades to black (game over).",
                 _ => "The robot plays a final line, then the screen fades to black and stays there.",
             }));
@@ -94,6 +95,7 @@ namespace VXR.EditorTools.Story
                 case EndingNode _:
                     Field(body, prop, "finalLine", "Robot's final line");
                     Field(body, prop, "robotAnimation", "Robot animation (optional)");
+                    Field(body, prop, "robotCues", "Animations during line");
                     Field(body, prop, "fadeSeconds", "Fade to black (s)");
                     break;
             }
@@ -130,6 +132,7 @@ namespace VXR.EditorTools.Story
                     port.portName = ChoicePortName(index, e.changedProperty.objectReferenceValue as StoryRecord));
                 Field(box, c, "recordingOverride", "Recording override");
                 Field(box, c, "robotAnimation", "Robot animation");
+                Field(box, c, "robotCues", "Animations during recording");
                 body.Add(box);
             }
 
@@ -150,6 +153,7 @@ namespace VXR.EditorTools.Story
             c.FindPropertyRelative("record").objectReferenceValue = null;
             c.FindPropertyRelative("recordingOverride").objectReferenceValue = null;
             c.FindPropertyRelative("robotAnimation").stringValue = "";
+            c.FindPropertyRelative("robotCues").arraySize = 0;
             c.FindPropertyRelative("next").stringValue = "";
             _so.ApplyModifiedProperties();
             _graphView.ScheduleReload();

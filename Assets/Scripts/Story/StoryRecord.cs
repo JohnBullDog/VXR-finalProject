@@ -20,6 +20,9 @@ namespace VXR.Story
         [Tooltip("Animator trigger on the robot while this recording plays. Leave empty to use the robot's default talk trigger.")]
         public string robotAnimation;
 
+        [Tooltip("Robot animations at set times during the recording (e.g. 4.2 s: ShakeHead). A prompt's choice can override these.")]
+        public System.Collections.Generic.List<RobotCue> robotCues = new System.Collections.Generic.List<RobotCue>();
+
         [TextArea(2, 6)]
         [Tooltip("Notes for the team (what's on the recording, where the record is placed...). Not shown in game.")]
         public string notes;

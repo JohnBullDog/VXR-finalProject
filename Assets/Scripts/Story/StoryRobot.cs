@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -89,9 +90,15 @@ namespace VXR.Story
             mechanics.PlayOneShot(clip, movementVolume * loudness);
         }
 
-        /// <summary>Plays a recording with a talk animation; the coroutine ends when the recording is over.</summary>
-        public IEnumerator Speak(AudioClip clip, string trigger)
+        /// <summary>
+        /// Plays a recording with a talk animation, firing each cue's trigger when the recording reaches its time.
+        /// The coroutine ends when the recording is over.
+        /// </summary>
+        public IEnumerator Speak(AudioClip clip, string trigger, IList<RobotCue> cues = null)
         {
+            var pending = cues == null ? new List<RobotCue>()
+                        : cues.Where(c => c != null && !string.IsNullOrEmpty(c.trigger)).OrderBy(c => c.time).ToList();
+            int nextCue = 0;
             Fire(string.IsNullOrEmpty(trigger) ? talkTrigger : trigger);
             _talking = true;
             PlayMovement(1f);
@@ -102,6 +109,12 @@ namespace VXR.Story
 
             for (float t = 0; t < length; t += Time.deltaTime)
             {
+                while (nextCue < pending.Count && t >= pending[nextCue].time)
+                {
+                    Fire(pending[nextCue].trigger);
+                    PlayMovement(0.8f);   // joints whir as it moves
+                    nextCue++;
+                }
                 if (UseDummy)
                 {
                     float bob = Mathf.Abs(Mathf.Sin(t * 9f)) * 0.012f;
@@ -114,6 +127,20 @@ namespace VXR.Story
             Fire(idleTrigger);
             _talking = false;
             PlayMovement(0.8f);   // settling back
+            ScheduleTwitch(idleTwitchSeconds);
+        }
+
+        /// <summary>
+        /// Cuts a recording off (the player pulled the record): voice stops, it twitches and settles back.
+        /// Call after stopping the coroutine that runs <see cref="Speak"/>.
+        /// </summary>
+        public void StopSpeaking(string trigger = null)
+        {
+            if (voice != null) voice.Stop();
+            if (UseDummy) transform.SetPositionAndRotation(_homePos, _homeRot);
+            Fire(string.IsNullOrEmpty(trigger) ? idleTrigger : trigger);
+            _talking = false;
+            PlayMovement(1.2f, jumpscareMovementSounds);   // a jolt as the signal drops
             ScheduleTwitch(idleTwitchSeconds);
         }
 

@@ -15,6 +15,9 @@ namespace VXR.Story
     ///  - Prompt: the computer plays a video (looped) and the player picks a record. Each choice says which
     ///    record, which recording the robot plays, and where the story goes next. "Other records" covers any
     ///    record the prompt doesn't list.
+    ///    Records and choices can cue robot animations at set times during the recording.
+    ///    A record that leads to a jumpscare can be pulled off the turntable in time to escape it (see the
+    ///    Story Director's escape window).
     ///  - Jumpscare: the robot lunges, then the game is over (fade to black).
     ///  - Ending: the robot plays a final line, then the game fades to black and stays there.
     /// A choice or "Other records" output that isn't connected to anything counts as wrong (jumpscare + game over).
@@ -56,6 +59,16 @@ namespace VXR.Story
         public override string KindName => "Start";
     }
 
+    /// <summary>"At this many seconds into the recording, fire this Animator trigger on the robot."</summary>
+    [Serializable]
+    public class RobotCue
+    {
+        [Tooltip("Seconds into the recording.")]
+        public float time;
+        [Tooltip("Animator trigger on the robot (each animation in Characters/Robot/Animations has one).")]
+        public string trigger;
+    }
+
     [Serializable]
     public class StoryChoice
     {
@@ -65,6 +78,8 @@ namespace VXR.Story
         public AudioClip recordingOverride;
         [Tooltip("Optional: robot animation trigger for this choice (otherwise the record's, otherwise the robot's default).")]
         public string robotAnimation;
+        [Tooltip("Optional: robot animations during the recording, for this choice only (otherwise the record's own).")]
+        public List<RobotCue> robotCues = new List<RobotCue>();
         [HideInInspector] public string next;
     }
 
@@ -98,6 +113,8 @@ namespace VXR.Story
         public AudioClip finalLine;
         [Tooltip("Optional: robot animation trigger while the final line plays.")]
         public string robotAnimation;
+        [Tooltip("Optional: robot animations during the final line.")]
+        public List<RobotCue> robotCues = new List<RobotCue>();
         [Tooltip("Seconds to fade to black after the final line. The game then stays on black.")]
         public float fadeSeconds = 3f;
         public override string KindName => "Ending";
