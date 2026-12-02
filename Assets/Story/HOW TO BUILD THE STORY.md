@@ -10,6 +10,34 @@ The story is a graph of **steps**. You edit it in the **Story Graph** window, wi
 
 A prompt can have several right records, and each one can lead to a different branch.
 
+> **The game's story (Theseus) uses track mode instead of the graph.** See [Track stories](#track-stories-the-theseus-story) below.
+> The graph still works for other stories: the Story Director plays the graph only when its **Track Story** field is empty.
+
+## Track stories (the Theseus story)
+
+`Assets/Story/Theseus/Theseus Story.asset` tells the story as three **tracks** of records running side by side:
+
+| Track | Records | Out of order | Ending |
+|---|---|---|---|
+| **Comply** (the handler's requests) | C1–C5 | plays music, nothing happens | Silenced |
+| **Entity** | E1–E3 (E3 is locked in once it's on) | jumpscare (pull it in time to escape) | Rampage |
+| **Truth** | T1–T3 (T1 is safe any time) | jumpscare (pull it in time to escape) | Escape |
+
+- Playing the **next** record of any track moves that track on. The screen then shows that step's **Next Prompt** video,
+  and the handler can react (**Handler Reaction**). The first track to finish plays its ending.
+- A record already played just replays. A record that isn't in the story plays harmlessly.
+- Every record is out in the building from the start; the later Entity/Truth ones are traps until their turn.
+- The script is `docs/voice-script.md`. The story, records and placement are built by
+  **VXR > Story > Theseus > Build Theseus Story In Open Scene** (safe to run again; it rebuilds the records and the asset).
+
+**Placeholder media.** Everything audible and on screen is a placeholder made from the script:
+- `Tools/MakeTheseusAudio.py`: text-to-speech voices (run with Blender's Python, which has numpy) into
+  `Assets/Story/Theseus/Audio`, and screen voice-overs into `Tools/_theseus_vo`.
+- `Tools/MakeTheseusScreens.py`: prompt videos (`Assets/Story/Theseus/Video`) and record labels (`Labels`). Needs Pillow and ffmpeg.
+
+**Swapping in the real voice acting:** save the recording over the placeholder with the **same file name**
+(e.g. `Audio/REC_T2_Theseus.wav`). Prompt videos work the same way (`Video/Prompt_C3.mp4`). No rebuild needed.
+
 ## First-time setup (once per scene)
 
 1. Open the Hallway scene.

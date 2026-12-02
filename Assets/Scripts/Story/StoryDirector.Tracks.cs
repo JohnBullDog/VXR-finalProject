@@ -1,0 +1,246 @@
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Video;
+
+namespace VXR.Story
+{
+    /// <summary>Track mode of the Story Director: plays a <see cref="TrackStory"/> (see that class for the rules).</summary>
+    public partial class StoryDirector
+    {
+        int[] _progress;
+        int _lastTrack = -1;
+        VideoClip _currentPrompt;
+        bool _trackCanContinue;
+        float _idle;
+
+        /// <summary>How many records of each track have been played in order (track mode).</summary>
+        public int[] TrackProgress => _progress;
+        /// <summary>The track the player last moved on (track mode), -1 before the first record.</summary>
+        public int LastTrack => _lastTrack;
+        /// <summary>True while the story waits for a record to be put on.</summary>
+        public bool IsWaitingForRecord => _state == State.WaitingForRecord;
+
+        void StartTracks()
+        {
+            if (computer != null) computer.manualControl = false;
+            recordPlayer.RecordSeated += OnRecordSeated;
+            _progress = new int[trackStory.tracks.Count];
+
+            // every record of the story is out in the world from the start (later ones are traps); others hide
+            var storyRecords = trackStory.tracks.SelectMany(t => t.steps).Select(s => s.record).Where(r => r != null).ToHashSet();
+            _records = FindObjectsByType<RecordData>(FindObjectsInactive.Include, FindObjectsSortMode.None).ToList();
+            foreach (var r in _records)
+                if (r.story != null) r.gameObject.SetActive(storyRecords.Contains(r.story) || r.alwaysAvailable);
+
+            SetAccepting(false);
+            StartCoroutine(TrackBegin());
+        }
+
+        IEnumerator TrackBegin()
+        {
+            if (trackStory.startDelay > 0) yield return new WaitForSeconds(trackStory.startDelay);
+            Debug.Log("[Story] tracks: intro", trackStory);
+            onStepStarted.Invoke("Intro");
+            ShowPrompt(trackStory.intro);
+            WaitForRecord();
+        }
+
+        void ShowPrompt(VideoClip clip)
+        {
+            if (clip != null) _currentPrompt = clip;
+            if (computer != null) computer.PlayVideo(_currentPrompt, false);   // plays once, holds its last frame
+        }
+
+        void WaitForRecord()
+        {
+            _state = State.WaitingForRecord;
+            _idle = 0f;
+            SetAccepting(true);
+        }
+
+        void Update()
+        {
+            if (trackStory == null || _state != State.WaitingForRecord || trackStory.idleReminder == null) return;
+            if (computer != null && computer.IsPlaying) { _idle = 0f; return; }   // still talking
+            _idle += Time.deltaTime;
+            if (_idle >= trackStory.idleReminderSeconds) { _idle = 0f; StartCoroutine(HandlerSays(trackStory.idleReminder)); }
+        }
+
+        void OnTrackRecordSeated(RecordData record)
+        {
+            if (_state != State.WaitingForRecord) return;
+            StartCoroutine(PlayTrackRecord(record));
+        }
+
+        enum Play { InOrder, Replay, OutOfOrder, Unknown }
+
+        IEnumerator PlayTrackRecord(RecordData record)
+        {
+            _state = State.RobotPlaying;
+            SetAccepting(false);
+
+            // which track / step is it?
+            int t = -1, i = -1;
+            for (int a = 0; a < trackStory.tracks.Count && t < 0; a++)
+            {
+                int b = trackStory.tracks[a].steps.FindIndex(s => s.record != null && s.record == record.story);
+                if (b >= 0) { t = a; i = b; }
+            }
+            var track = t >= 0 ? trackStory.tracks[t] : null;
+            var step = track != null ? track.steps[i] : null;
+            Play kind = t < 0 ? Play.Unknown : i == _progress[t] ? Play.InOrder : i < _progress[t] ? Play.Replay : Play.OutOfOrder;
+            bool deadly = kind == Play.OutOfOrder && track.outOfOrder == OutOfOrderRule.Jumpscare;
+            bool harmless = kind == Play.Unknown || (kind == Play.OutOfOrder && !deadly);
+
+            AudioClip clip; System.Collections.Generic.IList<RobotCue> cues = null; string anim = null;
+            if (kind == Play.OutOfOrder)
+            {
+                var pool = track.outOfOrderClips?.Where(c => c != null).ToArray();
+                clip = pool != null && pool.Length > 0 ? pool[Random.Range(0, pool.Length)] : null;
+                anim = harmless && robot != null ? robot.idleTrigger : null;
+            }
+            else
+            {
+                clip = record.story != null ? record.story.recording : null;
+                cues = record.story != null ? record.story.robotCues : null;
+                anim = record.story != null ? record.story.robotAnimation : null;
+            }
+
+            bool lockedIn = kind == Play.InOrder && step.lockedIn;
+            float window = harmless ? float.PositiveInfinity : lockedIn ? 0f : EscapeWindow(Mistakes + 1);
+            if (deadly) Mistakes++;
+            string what = t < 0 ? "a record that isn't in the story" : $"{track.name} {i + 1}";
+            Debug.Log($"[Story] played {what}: {kind}" + (deadly ? $" (deadly, mistake {Mistakes})" : "") +
+                      (float.IsPositiveInfinity(window) ? "" : $", pull window {window:0.##} s") + (lockedIn ? ", locked in" : ""), record);
+
+            Lock(record, window <= 0f);
+            if (screenOffWhileRobotTalks && computer != null) computer.TurnOff();
+
+            bool done = false;
+            var speaking = StartCoroutine(SpeakThen(clip, anim, cues, () => done = true));
+            bool locked = window <= 0f;
+            for (float time = 0f; !done; time += Time.deltaTime)
+            {
+                if (!locked && recordPlayer.Playing != record)
+                {
+                    StopCoroutine(speaking);
+                    if (robot != null)
+                    {
+                        if (harmless) { if (robot.voice != null) robot.voice.Stop(); robot.ResetPose(); }
+                        else robot.StopSpeaking(escapeRobotAnimation);
+                    }
+                    if (!harmless)
+                    {
+                        if (escapeSound != null) AudioSource.PlayClipAtPoint(escapeSound, recordPlayer.transform.position, 0.9f);
+                        Debug.Log($"[Story] pulled after {time:0.0} s" + (deadly ? ": jumpscare escaped" : ""), record);
+                        onRecordPulled.Invoke(deadly);
+                        if (escapeReturnDelay > 0) yield return new WaitForSeconds(escapeReturnDelay);
+                        yield return HandlerSays(trackStory.pulledRecord);
+                    }
+                    ShowPrompt(null);
+                    WaitForRecord();
+                    yield break;
+                }
+                if (!locked && time >= window) { Lock(record, true); locked = true; }
+                yield return null;
+            }
+            Lock(record, false);
+
+            if (deadly)
+            {
+                StartCoroutine(TrackJumpscare());
+                yield break;
+            }
+            if (kind != Play.InOrder)
+            {
+                ShowPrompt(null);
+                WaitForRecord();
+                yield break;
+            }
+
+            // moved a track on
+            bool backOnTrack = t == trackStory.startTrack && _lastTrack >= 0 && _lastTrack != t;
+            _progress[t]++;
+            _lastTrack = t;
+            onStepStarted.Invoke($"{track.name} {i + 1}");
+            Debug.Log($"[Story] {track.name}: {_progress[t]}/{track.steps.Count}", trackStory);
+            if (_progress[t] >= track.steps.Count)
+            {
+                StartCoroutine(RunTrackEnding(track));
+                yield break;
+            }
+            yield return HandlerSays(step.handlerReaction);
+            if (backOnTrack) yield return HandlerSays(trackStory.backOnTrack);
+            ShowPrompt(step.nextPrompt);
+            WaitForRecord();
+        }
+
+        /// <summary>A line from the handler, through the computer's speaker.</summary>
+        IEnumerator HandlerSays(AudioClip clip)
+        {
+            if (clip == null) yield break;
+            var src = computer != null ? computer.audioOut : null;
+            if (src != null) src.PlayOneShot(clip);
+            else AudioSource.PlayClipAtPoint(clip, transform.position);
+            yield return new WaitForSeconds(clip.length);
+        }
+
+        IEnumerator TrackJumpscare()
+        {
+            _state = State.Finished;
+            SetAccepting(false);
+            _trackCanContinue = true;
+            var sound = defaultJumpscareSound != null ? defaultJumpscareSound : PlaceholderScare();
+            if (robot != null) yield return robot.Jumpscare(sound, null);
+            yield return new WaitForSeconds(1.5f);
+            onGameOver.Invoke();
+            if (fader != null) yield return fader.FadeOut(gameOverFadeSeconds);
+            ShowEndMenu(true);
+        }
+
+        IEnumerator TrackRetry()
+        {
+            if (endMenu != null) endMenu.Hide();
+            if (robot != null) robot.ResetPose();
+            _trackCanContinue = false;
+            ShowPrompt(null);
+            WaitForRecord();
+            if (fader != null) yield return fader.FadeIn(continueFadeInSeconds);
+        }
+
+        IEnumerator RunTrackEnding(StoryTrack track)
+        {
+            var e = track.ending;
+            Debug.Log($"[Story] ending: {e.name}", trackStory);
+            onStepStarted.Invoke(e.name);
+            _state = State.Finished;
+            SetAccepting(false);
+            _trackCanContinue = false;
+            if (computer != null) computer.TurnOff();
+
+            if (e.speaker == EndingSpeaker.Robot && robot != null)
+                yield return robot.Speak(e.line, e.robotAnimation, e.robotCues, settle: false);
+            else
+            {
+                if (robot != null && !string.IsNullOrEmpty(e.robotAnimation)) robot.Trigger(e.robotAnimation);
+                yield return HandlerSays(e.line);
+            }
+            if (e.robotAttacks && robot != null)
+            {
+                yield return robot.Jumpscare(defaultJumpscareSound != null ? defaultJumpscareSound : PlaceholderScare(), null);
+                yield return new WaitForSeconds(1.2f);
+            }
+
+            if (e.gameOver) onGameOver.Invoke(); else onEnding.Invoke();
+            if (fader != null) yield return fader.FadeOut(e.fadeSeconds);
+            if (e.afterFade != null)
+            {
+                var at = Camera.main != null ? Camera.main.transform.position : transform.position;
+                AudioSource.PlayClipAtPoint(e.afterFade, at, 1f);
+                yield return new WaitForSeconds(e.afterFade.length);
+            }
+            ShowEndMenu(e.gameOver);
+        }
+    }
+}

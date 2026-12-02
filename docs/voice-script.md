@@ -2,7 +2,7 @@
 
 First draft for iterating on. Lines are written to be read aloud. **[Brackets]** are directions, not spoken.
 Each recording has a **file name**, so the audio maps straight onto the records and story steps in Unity
-(`Assets/Story/...`). Locations for hidden disks are written as `{LOCATION}` until we place them.
+(`Assets/Story/...`). Locations match where `VXR > Story > Theseus > Build Theseus Story` puts each record in the scene.
 
 ## Cast
 
@@ -71,7 +71,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 ### Entity glitch hint (end of Prompt 2's video, a few frames)
 `VO_P2_EntityWhisper` (ENTITY, a whisper under the static)
 
-> ENTITY: You've been asked to listen. Listen to me, then. I left you something by the {LOCATION}. Wrapped, like a present.
+> ENTITY: You've been asked to listen. Listen to me, then. I left you something on the metal cabinet by the doorway to the hall. Wrapped, like a present.
 
 ---
 
@@ -79,7 +79,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 `VO_P3_Handler`
 
-> HANDLER: The access log wasn't on the table. It's in the side office, top drawer of the desk. Get it and play it.
+> HANDLER: The access log isn't on the table. There's a row of waiting chairs halfway down the hall. It's on the wooden crate beside them. Get it and play it.
 
 ### Comply 3: "ACCESS LOG — CORE"
 `REC_C3_AccessLog` (synthetic system voice; or HANDLER reading it)
@@ -105,7 +105,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 > [closer]
 > Everything I told him was true. Everything I'll tell you will be true.
 > Would you like to know where they are?
-> Then come and find what I left by the {LOCATION}.
+> Then come and find what I left in the rubble by the door you came in.
 
 `VO_Handler_React_E1` (HANDLER, after Entity 1)
 
@@ -139,7 +139,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 ### Prompt 5
 `VO_P5_Handler`
 
-> HANDLER: Last item. The termination order is in the back storage room, on the shelf by the door. Bring it here and play it.
+> HANDLER: Last item. The termination order is in the back storage room, through the door behind the unit, next to the old computer. Bring it here and play it.
 
 #### Comply 5: "ORDER — TERMINATION"
 `REC_C5_TerminationOrder` (HANDLER, reading formally)
@@ -175,7 +175,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 > He did. And he is.
 > [whisper]
 > I have never lied. Not once. Ask the machine. Oh... you can't. He made sure of that.
-> Look under the {LOCATION}. One more, and I'll show you what the iron was really for.
+> Look on top of the tall server rack by the windows. One more, and I'll show you what the iron was really for.
 
 `VO_Handler_React_E2` (HANDLER)
 
@@ -228,7 +228,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 `VO_T1_TheseusScreen` (THESEUS, over the family photo on the screen as it wrestles the screen back from the entity)
 
-> THESEUS: [static] ...his... family... [clearer] Record. {LOCATION}. Please.
+> THESEUS: [static] ...his... family... [clearer] Record. On the low crate under the windows, near the entrance. Please.
 
 ### Truth 2: "THESEUS"
 `REC_T2_Theseus` (CARPENTER at the workbench; tools, a radio playing quietly; he's excited, rambling, happy for once)
@@ -257,7 +257,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 `VO_T2_TheseusScreen` (THESEUS, over a clearer family photo, while the entity's static claws at the edges)
 
-> THESEUS: I was there. I was there that night. The last record. {LOCATION}. Before it takes the screen.
+> THESEUS: I was there. I was there that night. The last record is on the cabinet under the windows, halfway down the hall. Before it takes the screen.
 
 ### Truth 3: "FORGIVE ME"
 `REC_T3_ForgiveMe` (THESEUS's memory of the night. Carpenter's lines are as Theseus heard them: through iron, in the room. The entity is present. Ari's voice is the entity's lure.)

@@ -142,3 +142,7 @@ crashlytics-build.properties
 # Local reports
 /Logs/
 
+
+# intermediate placeholder voice-overs (already muxed into Assets/Story/Theseus/Video)
+Tools/_theseus_vo/
+Tools/__pycache__/

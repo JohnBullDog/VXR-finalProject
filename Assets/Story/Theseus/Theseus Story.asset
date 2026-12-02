@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7faf13faa8c43846a98d3fb03804b85, type: 3}
+  m_Name: Theseus Story
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.TrackStory
+  intro: {fileID: 32900000, guid: d416803307a892e4c8230579696f8e6a, type: 3}
+  startDelay: 2
+  startTrack: 0
+  tracks:
+  - name: Comply
+    outOfOrder: 0
+    outOfOrderClips:
+    - {fileID: 8300000, guid: a2ff48ad2a1538449afa566cabf40b73, type: 3}
+    steps:
+    - record: {fileID: 11400000, guid: 6ae5565409b561c4a8431fcfea05a7cd, type: 2}
+      handlerReaction: {fileID: 0}
+      nextPrompt: {fileID: 32900000, guid: 148218e3d1a75e04892adb760583fb57, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: 6b64e43d258855149a33a145a32267ab, type: 2}
+      handlerReaction: {fileID: 0}
+      nextPrompt: {fileID: 32900000, guid: 8c636067ef8d4714795e91bfc53d0db2, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: 4cbcbd49b6fe36343a86a2b016fcd75e, type: 2}
+      handlerReaction: {fileID: 8300000, guid: 19c3ac1e93de16b4c9ce42f3cdfb4bc3, type: 3}
+      nextPrompt: {fileID: 32900000, guid: 6c2699b13ab92684da8804c9953c688a, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: f6db90a5623a2c84a9b6e523f0f9b39a, type: 2}
+      handlerReaction: {fileID: 8300000, guid: 4401fecc2242f4945b5675a5db4d682b, type: 3}
+      nextPrompt: {fileID: 32900000, guid: 5cc575e767718464bba804874c96b3f1, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: db1fa4626e189624da60e930335a4d68, type: 2}
+      handlerReaction: {fileID: 0}
+      nextPrompt: {fileID: 0}
+      lockedIn: 0
+    ending:
+      name: 'Ending: Silenced'
+      line: {fileID: 8300000, guid: 53fbafb9f03c2de469c811479b5dc0a6, type: 3}
+      speaker: 0
+      robotAnimation: 
+      robotCues: []
+      robotAttacks: 0
+      afterFade: {fileID: 0}
+      fadeSeconds: 1.5
+      gameOver: 1
+  - name: Entity
+    outOfOrder: 1
+    outOfOrderClips:
+    - {fileID: 8300000, guid: 176f1f669d1f922419ad83386c212543, type: 3}
+    - {fileID: 8300000, guid: a51ecaa5cc581914cb88353bc15a0827, type: 3}
+    steps:
+    - record: {fileID: 11400000, guid: fa111b383a6da43449812563dc21a398, type: 2}
+      handlerReaction: {fileID: 8300000, guid: cf8a6f49ad3d18d4b98dd3091faecc75, type: 3}
+      nextPrompt: {fileID: 32900000, guid: d848bd1663156de47a28c95170733da5, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: ac98c21d36230734fb5005079376562e, type: 2}
+      handlerReaction: {fileID: 8300000, guid: 32e922e44344e904bb192a5937e96ec6, type: 3}
+      nextPrompt: {fileID: 32900000, guid: dba15c4275c1f7047bb9aa6704cf4ae3, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: 9a4335c25291f18498356fcbf9318905, type: 2}
+      handlerReaction: {fileID: 0}
+      nextPrompt: {fileID: 0}
+      lockedIn: 1
+    ending:
+      name: 'Ending: Rampage'
+      line: {fileID: 8300000, guid: 990c440d99f554a46a541d6cc66a3b61, type: 3}
+      speaker: 1
+      robotAnimation: 
+      robotCues: []
+      robotAttacks: 1
+      afterFade: {fileID: 8300000, guid: 7338da608bff37244a8a72945e023f36, type: 3}
+      fadeSeconds: 1.5
+      gameOver: 1
+  - name: Truth
+    outOfOrder: 1
+    outOfOrderClips:
+    - {fileID: 8300000, guid: 91e529036131b464da69639d31ccbd07, type: 3}
+    - {fileID: 8300000, guid: 894ecbc5b0a6ab44bb6a1d8dfe74d5d6, type: 3}
+    steps:
+    - record: {fileID: 11400000, guid: 4da428b2b35539044a26853f573b4b82, type: 2}
+      handlerReaction: {fileID: 8300000, guid: 72d3ae438e16d5c48b467af56573169f, type: 3}
+      nextPrompt: {fileID: 32900000, guid: 6786410333046444fb52d6a8f03939ac, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: 765d21d920c025444be602df73180c80, type: 2}
+      handlerReaction: {fileID: 8300000, guid: 929e4c24141394b4a861d193d088080c, type: 3}
+      nextPrompt: {fileID: 32900000, guid: 8ef7000982b7ac543a1e38ac59d52c43, type: 3}
+      lockedIn: 0
+    - record: {fileID: 11400000, guid: 8f1fbed882d75a94c86d2fe644937cff, type: 2}
+      handlerReaction: {fileID: 0}
+      nextPrompt: {fileID: 0}
+      lockedIn: 0
+    ending:
+      name: 'Ending: Escape'
+      line: {fileID: 8300000, guid: 4ea54aca92c50364b9cf8fdfd050a658, type: 3}
+      speaker: 1
+      robotAnimation: Stand
+      robotCues: []
+      robotAttacks: 0
+      afterFade: {fileID: 8300000, guid: 7ce6fba9f1b76e94aba684e62eeb22ee, type: 3}
+      fadeSeconds: 3
+      gameOver: 0
+  backOnTrack: {fileID: 8300000, guid: 9149ec6a24dbeba488fcc2c3cbf058a3, type: 3}
+  pulledRecord: {fileID: 8300000, guid: 0b10e22cd7a78a548a7e4713a0b27024, type: 3}
+  idleReminder: {fileID: 8300000, guid: 32fbd3034a323b94b9addf517bede8f9, type: 3}
+  idleReminderSeconds: 60
+  notes: 'Built by VXR > Story > Theseus > Build Theseus Story. Placeholder media:
+    Tools/MakeTheseusAudio.py + MakeTheseusScreens.py. Script: docs/voice-script.md.'

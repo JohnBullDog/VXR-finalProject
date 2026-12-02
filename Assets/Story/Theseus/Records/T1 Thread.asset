@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 603ef2c21dc5cbf46ac32c22c26df476, type: 3}
+  m_Name: T1 Thread
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.StoryRecord
+  title: 'T1: Thread'
+  recording: {fileID: 8300000, guid: 62bbe0696cc21d441803ad88f41968fe, type: 3}
+  robotAnimation: 
+  robotCues: []
+  notes: Placeholder text-to-speech (REC_T1_Thread.wav). Lies on the server cabinet
+    by the storage-room door (on the way to Comply 5).

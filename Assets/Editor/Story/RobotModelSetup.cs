@@ -29,6 +29,14 @@ namespace VXR.EditorTools.Story
         [MenuItem("VXR/Story/Rebuild Robot Animations", false, 23)]
         public static void RebuildAnimations()
         {
+            string msg = RebuildAnimationsQuiet();
+            Debug.Log("[Robot] " + msg);
+            if (!Application.isBatchMode) EditorUtility.DisplayDialog("Robot animations", msg + "\n\nSave the scene to keep this.", "OK");
+        }
+
+        /// <summary>Same as the menu item, without the dialog. Returns the trigger list.</summary>
+        public static string RebuildAnimationsQuiet()
+        {
             ConfigureImports();
             var controller = BuildController();
             var robot = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
@@ -38,10 +46,7 @@ namespace VXR.EditorTools.Story
                 robot.animator.runtimeAnimatorController = controller;
                 EditorSceneManager.MarkSceneDirty(robot.gameObject.scene);
             }
-            var triggers = controller.parameters.Select(p => p.name);
-            string msg = "Robot animation triggers: " + string.Join(", ", triggers);
-            Debug.Log("[Robot] " + msg);
-            if (!Application.isBatchMode) EditorUtility.DisplayDialog("Robot animations", msg + "\n\nSave the scene to keep this.", "OK");
+            return "Robot animation triggers: " + string.Join(", ", controller.parameters.Select(p => p.name));
         }
 
         [MenuItem("VXR/Story/Replace Dummy With Robot Model", false, 22)]
@@ -168,7 +173,7 @@ namespace VXR.EditorTools.Story
 
             Anim(ChokePath, "ChokeLift", 0, -1, false);
             Anim(StandPath, "Seated", 0, 1, true);
-            foreach (var (path, clip, loop) in ExtraAnimations()) Anim(path, clip, 0, -1, loop);
+            foreach (var (path, clip, end) in ExtraAnimations()) Anim(path, clip, 0, -1, end == AnimEnd.Loop);
         }
 
         static void Tex(string path, bool srgb, TextureImporterType type, int size)
@@ -258,9 +263,10 @@ namespace VXR.EditorTools.Story
             AnyTo(seated, "Idle", 0.2f, 0f);
 
             // every other FBX in Animations/ = a state + a trigger of the same name (for the story's animation cues).
-            // One-shots go back to sitting when they finish; *_Loop clips hold until the next trigger.
+            // One-shots go back to sitting when they finish; *_Loop clips loop and *_Hold clips keep their last pose
+            // until the next trigger (the trigger name drops the suffix: Robot_Stand_Hold.fbx -> "Stand").
             int row = 0;
-            foreach (var (path, clipName, loop) in ExtraAnimations())
+            foreach (var (path, clipName, end) in ExtraAnimations())
             {
                 var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(x => x.name == clipName);
                 if (clip == null) { Debug.LogWarning("[Robot] no clip in " + path); continue; }
@@ -268,7 +274,7 @@ namespace VXR.EditorTools.Story
                 var st = sm.AddState(clipName, new Vector3(620, 40 * row++));
                 st.motion = clip;
                 AnyTo(st, clipName, 0.25f, 0f);
-                if (!loop)
+                if (end == AnimEnd.BackToSeated)
                 {
                     var back = st.AddTransition(seated);
                     back.hasExitTime = true; back.exitTime = 0.92f; back.duration = 0.3f;
@@ -284,7 +290,10 @@ namespace VXR.EditorTools.Story
         /// Extra animations: every FBX in Animations/ besides Stand Up and Choke Lift. The trigger/state name is the
         /// file name without "Robot_" (Robot_ShakeHead.fbx -> ShakeHead); a name ending in _Loop loops.
         /// </summary>
-        static System.Collections.Generic.IEnumerable<(string path, string clip, bool loop)> ExtraAnimations()
+        /// <summary>How an extra animation ends: back to sitting, loop until the next trigger, or hold its last pose.</summary>
+        enum AnimEnd { BackToSeated, Loop, Hold }
+
+        static System.Collections.Generic.IEnumerable<(string path, string clip, AnimEnd end)> ExtraAnimations()
         {
             foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { Root + "/Animations" }))
             {
@@ -293,7 +302,10 @@ namespace VXR.EditorTools.Story
                 var name = System.IO.Path.GetFileNameWithoutExtension(path);
                 if (name.StartsWith("Robot_")) name = name.Substring(6);
                 name = new string(name.Where(ch => char.IsLetterOrDigit(ch) || ch == '_').ToArray());
-                yield return (path, name, name.EndsWith("_Loop"));
+                var end = AnimEnd.BackToSeated;
+                if (name.EndsWith("_Loop")) { end = AnimEnd.Loop; name = name.Substring(0, name.Length - 5); }
+                else if (name.EndsWith("_Hold")) { end = AnimEnd.Hold; name = name.Substring(0, name.Length - 5); }
+                yield return (path, name, end);
             }
         }
 

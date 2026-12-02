@@ -15,10 +15,12 @@ namespace VXR.Story
     /// place and the robot plays its recording -> the story follows that choice: the next prompt, a jumpscare
     /// (game over) or an ending. Set up with VXR > Story > Set Up Story In Open Scene.
     /// </summary>
-    public class StoryDirector : MonoBehaviour
+    public partial class StoryDirector : MonoBehaviour
     {
         [Tooltip("The story to play (double-click it to edit).")]
         public StoryGraph story;
+        [Tooltip("Optional: a story told as parallel tracks of records (e.g. the Theseus story). When set, it's played instead of the Story graph.")]
+        public TrackStory trackStory;
 
         [Header("Scene")]
         public RecordPlayer recordPlayer;
@@ -84,6 +86,7 @@ namespace VXR.Story
 
         void Start()
         {
+            if (trackStory != null && recordPlayer != null) { StartTracks(); return; }
             if (story == null || recordPlayer == null)
             {
                 Debug.LogError("[Story] The Story Director needs a Story and a Record Player.", this);
@@ -158,6 +161,7 @@ namespace VXR.Story
 
         void OnRecordSeated(RecordData record)
         {
+            if (trackStory != null) { OnTrackRecordSeated(record); return; }
             if (_state != State.WaitingForRecord || !(Current is PromptNode p)) return;
             StartCoroutine(PlayChoice(p, record));
         }
@@ -249,7 +253,8 @@ namespace VXR.Story
         void ShowEndMenu(bool gameOver)
         {
             if (endMenu == null) endMenu = StoryEndMenu.CreateDefault();
-            endMenu.Show(gameOver, Restart, gameOver && _lastPrompt != null ? Continue : (System.Action)null);
+            bool canContinue = gameOver && (trackStory != null ? _trackCanContinue : _lastPrompt != null);
+            endMenu.Show(gameOver, Restart, canContinue ? Continue : (System.Action)null);
         }
 
         /// <summary>Reloads the scene: the story starts again from Start.</summary>
@@ -264,6 +269,7 @@ namespace VXR.Story
         /// <summary>After a game over: fade back in and retry the prompt the player got wrong.</summary>
         public void Continue()
         {
+            if (trackStory != null) { StopAllCoroutines(); StartCoroutine(TrackRetry()); return; }
             if (_lastPrompt == null) { Restart(); return; }
             StopAllCoroutines();
             StartCoroutine(RetryPrompt());

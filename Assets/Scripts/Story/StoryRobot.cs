@@ -94,7 +94,7 @@ namespace VXR.Story
         /// Plays a recording with a talk animation, firing each cue's trigger when the recording reaches its time.
         /// The coroutine ends when the recording is over.
         /// </summary>
-        public IEnumerator Speak(AudioClip clip, string trigger, IList<RobotCue> cues = null)
+        public IEnumerator Speak(AudioClip clip, string trigger, IList<RobotCue> cues = null, bool settle = true)
         {
             var pending = cues == null ? new List<RobotCue>()
                         : cues.Where(c => c != null && !string.IsNullOrEmpty(c.trigger)).OrderBy(c => c.time).ToList();
@@ -124,8 +124,9 @@ namespace VXR.Story
                 yield return null;
             }
             if (UseDummy) transform.SetPositionAndRotation(_homePos, _homeRot);
-            Fire(idleTrigger);
             _talking = false;
+            if (!settle) yield break;   // e.g. an ending that leaves it standing
+            Fire(idleTrigger);
             PlayMovement(0.8f);   // settling back
             ScheduleTwitch(idleTwitchSeconds);
         }
@@ -208,6 +209,9 @@ namespace VXR.Story
             transform.SetPositionAndRotation(_homePos, _homeRot);
             Fire(idleTrigger);
         }
+
+        /// <summary>Fires an Animator trigger on the robot (warns if the Animator doesn't have it).</summary>
+        public void Trigger(string trigger) => Fire(trigger);
 
         void Fire(string trigger)
         {
