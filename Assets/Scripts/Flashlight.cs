@@ -97,6 +97,7 @@ namespace VXR
         {
             if (args.interactorObject is XRSocketInteractor) return;
             _owned = true;
+            IgnorePlayerBody();
             SetHolstered(false);
         }
 
@@ -128,8 +129,22 @@ namespace VXR
                 if (on) { _rb.linearVelocity = Vector3.zero; _rb.angularVelocity = Vector3.zero; _rb.isKinematic = true; }
                 _rb.useGravity = !on;   // when grabbed, the grab itself handles the rigidbody
             }
-            // a trigger while holstered, so it doesn't shove the player's body around; hands can still grab it
-            foreach (var c in _colliders) if (c != null) c.isTrigger = on;
+            // stays a solid collider (the hands' grab ignores triggers); it just never collides with the player's body
+            IgnorePlayerBody();
+        }
+
+        bool _ignoringBody;
+
+        /// <summary>So the holstered (or held) flashlight never shoves the player's character controller around.</summary>
+        void IgnorePlayerBody()
+        {
+            if (_ignoringBody) return;
+            var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null) return;
+            foreach (var body in origin.GetComponentsInChildren<Collider>(true))
+                foreach (var c in _colliders)
+                    if (c != null && body != null && !body.transform.IsChildOf(transform)) Physics.IgnoreCollision(c, body, true);
+            _ignoringBody = true;
         }
 
         void LateUpdate()
