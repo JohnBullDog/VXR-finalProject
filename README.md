@@ -19,8 +19,8 @@ record player, and each one triggers something in the scene.
    git clone https://github.com/JohnBullDog/VXR-finalProject.git
    ```
 3. Open the project from Unity Hub, then open `Assets/Scenes/Hallway.unity`.
-4. Press **Play** with the XR Device Simulator, or build to a Quest:
-   **File > Build Profiles > Android > Build And Run** (headset connected over USB, developer mode on).
+4. Press **Play** with the XR Device Simulator, or build to a Quest: **VXR > Build And Run On Quest**
+   (or **File > Build Profiles > Android > Build And Run**; headset connected over USB, developer mode on).
 
 The build target, player settings and OpenXR (Meta Quest feature group, Touch controller profiles) are already set.
 If anything looks off, run **VXR > Configure For Quest**.

@@ -1,0 +1,151 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+
+namespace VXR
+{
+    /// <summary>
+    /// A flashlight you can pick up (grip) and switch on and off (trigger while holding it).
+    /// It can't be lost: once the player has picked it up, letting go puts it in a holster on their chest, still on
+    /// (or off) as they left it, shining the way they face. Grab it from the chest to hold it again.
+    /// Built by VXR > Props > Add Flashlight. The beam is a realtime spot light; its lens glows while it's on.
+    /// </summary>
+    [RequireComponent(typeof(XRGrabInteractable))]
+    public class Flashlight : MonoBehaviour
+    {
+        public Light beam;
+        [Tooltip("Glows while the light is on.")]
+        public Renderer lens;
+        public Color lensOnColor = new Color(1f, 0.93f, 0.78f);
+        public float lensOnIntensity = 3f;
+        public bool startOn;
+
+        [Header("Holster (so it can't be lost)")]
+        [Tooltip("After the first pickup, letting go puts it on the player's chest instead of dropping it.")]
+        public bool returnToHolster = true;
+        [Tooltip("Where the holster sits, from the head, turned with the way the player faces: right, up, forward (metres).")]
+        public Vector3 holsterOffset = new Vector3(0.14f, -0.42f, 0.1f);
+        [Tooltip("Tilts the holstered beam down a little (degrees) so it lights the floor ahead.")]
+        public float holsterPitch = 12f;
+        [Tooltip("Optional: a body transform to sit on instead of following the head (for a future IK body's chest).")]
+        public Transform holsterAnchor;
+
+        [Header("Sound")]
+        public AudioSource clickSource;
+        public AudioClip onClick;
+        public AudioClip offClick;
+
+        [Header("Quest cost")]
+        [Tooltip("Realtime shadows from the beam. Looks much better in the dark; turn off if the frame rate dips.")]
+        public bool castShadows = true;
+
+        XRGrabInteractable _grab;
+        Rigidbody _rb;
+        Collider[] _colliders;
+        Material _lensMat;
+        Transform _head;
+        bool _owned;
+        public bool IsOn { get; private set; }
+        public bool IsHolstered { get; private set; }
+
+        void Awake()
+        {
+            _grab = GetComponent<XRGrabInteractable>();
+            _rb = GetComponent<Rigidbody>();
+            _colliders = GetComponentsInChildren<Collider>();
+            if (lens != null) _lensMat = lens.material;   // instance
+            if (beam != null) beam.shadows = castShadows ? LightShadows.Soft : LightShadows.None;
+            Set(startOn, false);
+        }
+
+        void OnEnable()
+        {
+            _grab.activated.AddListener(OnActivated);
+            _grab.selectEntered.AddListener(OnGrabbed);
+            _grab.selectExited.AddListener(OnReleased);
+        }
+
+        void OnDisable()
+        {
+            _grab.activated.RemoveListener(OnActivated);
+            _grab.selectEntered.RemoveListener(OnGrabbed);
+            _grab.selectExited.RemoveListener(OnReleased);
+        }
+
+        void OnActivated(ActivateEventArgs _) => Toggle();
+
+        public void Toggle() => Set(!IsOn, true);
+
+        public void Set(bool on, bool click = true)
+        {
+            IsOn = on;
+            if (beam != null) beam.enabled = on;
+            if (_lensMat != null)
+            {
+                if (on) { _lensMat.EnableKeyword("_EMISSION"); _lensMat.SetColor("_EmissionColor", lensOnColor * lensOnIntensity); }
+                else _lensMat.SetColor("_EmissionColor", Color.black);
+            }
+            var clip = on ? onClick : offClick;
+            if (click && clickSource != null && clip != null) clickSource.PlayOneShot(clip);
+        }
+
+        // ---------------------------------------------------------------- holster
+
+        void OnGrabbed(SelectEnterEventArgs args)
+        {
+            if (args.interactorObject is XRSocketInteractor) return;
+            _owned = true;
+            SetHolstered(false);
+        }
+
+        void OnReleased(SelectExitEventArgs args)
+        {
+            if (!returnToHolster || !_owned || args.interactorObject is XRSocketInteractor) return;
+            if (!_grab.isSelected) StartCoroutine(HolsterNextFrame());   // after the grab has restored its rigidbody
+        }
+
+        IEnumerator HolsterNextFrame()
+        {
+            yield return null;
+            if (!_grab.isSelected) Holster();
+        }
+
+        /// <summary>Puts the flashlight in the chest holster (also used to give it to the player from a script).</summary>
+        public void Holster()
+        {
+            _owned = true;
+            SetHolstered(true);
+            FollowHolster();
+        }
+
+        void SetHolstered(bool on)
+        {
+            IsHolstered = on;
+            if (_rb != null)
+            {
+                if (on) { _rb.linearVelocity = Vector3.zero; _rb.angularVelocity = Vector3.zero; _rb.isKinematic = true; }
+                _rb.useGravity = !on;   // when grabbed, the grab itself handles the rigidbody
+            }
+            // a trigger while holstered, so it doesn't shove the player's body around; hands can still grab it
+            foreach (var c in _colliders) if (c != null) c.isTrigger = on;
+        }
+
+        void LateUpdate()
+        {
+            if (IsHolstered) FollowHolster();
+        }
+
+        void FollowHolster()
+        {
+            if (holsterAnchor != null) { transform.SetPositionAndRotation(holsterAnchor.position, holsterAnchor.rotation); return; }
+            if (_head == null) _head = Camera.main != null ? Camera.main.transform : null;
+            if (_head == null) return;
+            Vector3 fwd = Vector3.ProjectOnPlane(_head.forward, Vector3.up);
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(_head.up, Vector3.up);
+            var yaw = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+            transform.SetPositionAndRotation(_head.position + yaw * holsterOffset, yaw * Quaternion.Euler(holsterPitch, 0f, 0f));
+        }
+    }
+}

@@ -236,5 +236,18 @@ def record_scratch():
     write("Record_Scratch.wav", x + static, 0.85)
 
 
+# ------------------------------------------------------------------ 7. flashlight switch
+
+def flashlight_clicks():
+    # a stiff plastic slide switch: a sharp tick plus a little body resonance; "off" is lower and duller
+    for name, f, bright in (("Flashlight_On.wav", 2600, 1.0), ("Flashlight_Off.wav", 1900, 0.7)):
+        sec = 0.12
+        n = int(sec * SR)
+        t = np.arange(n) / SR
+        tick = band(noise(sec), 1500, 10000) * np.exp(-t / 0.0025) * bright
+        body = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.012) * 0.35 + np.sin(2 * np.pi * 420 * t) * np.exp(-t / 0.02) * 0.25
+        write(name, tick + body, 0.8)
+
+
 if __name__ == "__main__":
-    rain(); light_hum(); light_tick(); city(); robot(); car(); record_scratch()
+    rain(); light_hum(); light_tick(); city(); robot(); car(); record_scratch(); flashlight_clicks()

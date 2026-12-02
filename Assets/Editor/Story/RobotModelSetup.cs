@@ -133,6 +133,7 @@ namespace VXR.EditorTools.Story
             robot.jumpscareTarget = target; robot.silentRecordingSeconds = silent; robot.voice = voice;
             robot.animator = animator;
             log.AppendLine(SceneAudioSetup.SetUpRobot(robot));   // servo sounds + jumpscare scream
+            log.AppendLine(MeasureGrab(robot));                  // where the jumpscare's hand closes
             var head = animator.GetBoneTransform(HumanBodyBones.Head);
             if (robot.voice != null && head != null)
             {
@@ -239,6 +240,7 @@ namespace VXR.EditorTools.Story
             AssetDatabase.DeleteAsset(ControllerPath);
             var c = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             foreach (var p in new[] { "Talk", "Idle", "Jumpscare" }) c.AddParameter(p, AnimatorControllerParameterType.Trigger);
+            var layers = c.layers; layers[0].iKPass = true; c.layers = layers;   // look-at IK (the robot looks at the player)
             var sm = c.layers[0].stateMachine;
             var seatedClip = AssetDatabase.LoadAllAssetsAtPath(StandPath).OfType<AnimationClip>().First(x => x.name == "Seated");
             var chokeClip = AssetDatabase.LoadAllAssetsAtPath(ChokePath).OfType<AnimationClip>().First(x => x.name == "ChokeLift");
@@ -307,6 +309,64 @@ namespace VXR.EditorTools.Story
                 else if (name.EndsWith("_Hold")) { end = AnimEnd.Hold; name = name.Substring(0, name.Length - 5); }
                 yield return (path, name, end);
             }
+        }
+
+        [MenuItem("VXR/Story/Measure Robot Jumpscare Grab", false, 24)]
+        public static void MeasureGrabMenu()
+        {
+            var robot = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
+            string msg = robot != null ? MeasureGrab(robot) : "No Story Robot in the open scene.";
+            Debug.Log("[Robot] " + msg);
+            if (!Application.isBatchMode) EditorUtility.DisplayDialog("Robot jumpscare", msg + "\n\nSave the scene to keep this.", "OK");
+        }
+
+        /// <summary>
+        /// Samples the jumpscare clip to find when the grabbing (right) hand is furthest forward, and where it is
+        /// relative to the robot's feet then. The Story Robot uses this to stand where that hand lands on the player's neck.
+        /// </summary>
+        public static string MeasureGrab(StoryRobot robot)
+        {
+            var anim = robot.animator;
+            var clip = AssetDatabase.LoadAllAssetsAtPath(ChokePath).OfType<AnimationClip>().FirstOrDefault(c => c.name == "ChokeLift");
+            var seated = AssetDatabase.LoadAllAssetsAtPath(StandPath).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Seated");
+            if (anim == null || clip == null) return "Couldn't measure the jumpscare grab (no Animator or ChokeLift clip).";
+            var t = robot.transform;
+            Vector3 best = Vector3.zero; float bestTime = 0f, bestZ = float.MinValue;
+            for (float time = 0.3f; time <= clip.length * 0.55f; time += 1f / 30f)
+            {
+                clip.SampleAnimation(robot.gameObject, time);
+                var hand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+                Vector3 local = Quaternion.Inverse(t.rotation) * (hand.position - t.position);
+                if (local.z > bestZ) { bestZ = local.z; best = local; bestTime = time; }
+            }
+            // which way the chest faces at the grab (this clip twists the body sideways), from the shoulder line
+            clip.SampleAnimation(robot.gameObject, bestTime);
+            Vector3 across = anim.GetBoneTransform(HumanBodyBones.RightUpperArm).position - anim.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
+            Vector3 chestFwd = Quaternion.Inverse(t.rotation) * Vector3.Cross(across, Vector3.up);
+            float torsoYaw = Mathf.Atan2(chestFwd.x, chestFwd.z) * Mathf.Rad2Deg;
+            Vector3 chestLocal = Quaternion.Inverse(t.rotation) * ((anim.GetBoneTransform(HumanBodyBones.RightUpperArm).position +
+                                                                    anim.GetBoneTransform(HumanBodyBones.LeftUpperArm).position) * 0.5f - t.position);
+            // how high the clip raises the hand after the grab (the player is lifted by this much)
+            var lift = new AnimationCurve();
+            float grabY = best.y, top = 0f;
+            for (float time = bestTime; time <= clip.length; time += 1f / 15f)
+            {
+                clip.SampleAnimation(robot.gameObject, time);
+                float dy = (Quaternion.Inverse(t.rotation) * (anim.GetBoneTransform(HumanBodyBones.RightHand).position - t.position)).y - grabY;
+                top = Mathf.Max(top, dy);
+                lift.AddKey(time, top);   // never comes back down: the player stays held up at the top
+            }
+            if (seated != null) seated.SampleAnimation(robot.gameObject, 0f);   // back to its seated pose in the editor
+            Undo.RecordObject(robot, "Measure jumpscare grab");
+            robot.grabHandLocal = best;
+            robot.grabClipTime = bestTime;
+            robot.grabTorsoYaw = torsoYaw;
+            robot.grabChestLocal = chestLocal;
+            robot.liftCurve = lift;
+            if (robot.animatedJumpscareSeconds < 1.6f) robot.animatedJumpscareSeconds = 1.6f;   // long enough to see the lift before the fade
+            EditorUtility.SetDirty(robot);
+            EditorSceneManager.MarkSceneDirty(robot.gameObject.scene);
+            return $"Jumpscare grab: hand at {best:F2} from the robot's feet, {bestTime:F2} s into the clip, chest turned {torsoYaw:F0} deg, lifts {top:F2} m.";
         }
 
         static Bounds PosedBounds(GameObject go, AnimationClip clip)
