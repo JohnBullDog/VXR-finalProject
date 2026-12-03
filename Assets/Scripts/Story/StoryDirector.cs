@@ -29,6 +29,8 @@ namespace VXR.Story
         public StoryRobot robot;
         [Tooltip("The agent for track endings with Agent Silences ticked (the Silenced ending).")]
         public StoryAgent agent;
+        [Tooltip("The robot's break-out through the window, for track endings with Robot Breaks Out ticked (the Rampage ending).")]
+        public RobotRampage rampage;
         [Tooltip("Lights-out event (blinks, flickers). Empty = the scene's one, if any.")]
         public LightsOut lightsOut;
         public ScreenFader fader;

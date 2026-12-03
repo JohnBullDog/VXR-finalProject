@@ -202,7 +202,9 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 > THESEUS [the entity's cadence in its voice]: Built. To. Kill.
 > [the choke lift]
-> [black. Iron footsteps leaving the room. A door torn off. Far away: alarms, shouting, then quiet.]
+> [it roars (servos screaming), the lights stutter; it runs past you and crashes out through the window: `SFX_RobotRoar`, `SFX_RobotRun`, `SFX_GlassBreak`, played live in the room]
+> [it drops to the street and runs off; rain through the broken window]
+> [black (`END_Rampage_After`). Far away: alarms, then quiet.]
 > ENTITY [very close, pleased]: Thank you.
 
 ---

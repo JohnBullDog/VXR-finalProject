@@ -159,7 +159,8 @@ namespace VXR.EditorTools.Story
                         new TrackStep { record = recs["E3"], lockedIn = true },
                     },
                     ending = new TrackEnding { name = "Ending: Rampage", line = A("END_Rampage_Line"), speaker = EndingSpeaker.Robot,
-                                               robotAttacks = true, afterFade = A("END_Rampage_After"), fadeSeconds = 1.5f, gameOver = true },
+                                               robotAnimation = "Stand", robotBreaksOut = true,   // out through the window (RobotRampage)
+                                               afterFade = A("END_Rampage_After"), fadeSeconds = 1.5f, gameOver = true },
                 },
                 new StoryTrack
                 {

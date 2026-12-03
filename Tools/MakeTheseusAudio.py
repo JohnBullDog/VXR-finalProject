@@ -183,7 +183,12 @@ FILES = {
     "SFX_LightsOut": [X("power_down")],
     "SFX_LightsOn": [X("power_up")],
     "END_Rampage_Line": [("THESEUS_CORRUPT", "Built. To. Kill.")],
-    "END_Rampage_After": [X("iron_steps", 6), X("crash"), P(0.5), X("alarm", 6), P(1.0), ("WHISPER", "Thank you.")],
+    # Rampage: the robot crashes out through the window live (RobotRampage, its own sounds below); over black
+    # afterwards: alarms far off across the street, then the entity, close.
+    "END_Rampage_After": [P(0.6), X("alarm", 6), P(1.0), ("WHISPER", "Thank you.")],
+    "SFX_RobotRoar": [X("servo_roar")],
+    "SFX_RobotRun": [X("iron_run", 8)],
+    "SFX_GlassBreak": [X("glass_break")],
     "END_Escape_Line": [("THESEUS", "I'm Theseus. He built me to stop it. Not to be it."), P(0.8), X("static", 1.0),
                         ("THESEUS", "It will try to keep you here. This is its labyrinth. Stay close. Don't look back at the screen."), P(0.8),
                         ("THESEUS", "He left a thread. I remember it now. To the water. It can't follow us across the water."), X("water", 5)],
@@ -372,6 +377,38 @@ def sfx(name, *a):
                 clunk[i0:i0 + L // 3] += band(rng.standard_normal(L // 3), 2000, 9000) * np.exp(-tt[:L // 3] / 0.004) * 0.4
         hum = (np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.4 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * env * 0.18
         return clunk + hum
+    if name == "servo_roar":
+        # servos straining up to a screech, with a grinding metal growl under it
+        s = 2.2; t = t_(s)
+        f = 160 + 900 * np.minimum(t / 1.4, 1) ** 1.5 + 40 * np.sin(2 * np.pi * 9 * t)
+        whine = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.5 * np.sin(2 * np.pi * np.cumsum(f * 1.51) / SR)
+        growl = np.tanh(4 * band(noise(s), 40, 400)) * (0.5 + 0.5 * np.sin(2 * np.pi * 23 * t))
+        env = np.minimum(t / 0.25, 1) * np.exp(-np.maximum(t - 1.6, 0) / 0.25)
+        return (np.tanh(2 * whine) * 0.35 + growl * 0.45) * env
+    if name == "iron_run":
+        n = a[0] if a else 8
+        gap = 0.32
+        out = np.zeros(int((n * gap + 0.5) * SR))
+        for i in range(n):
+            L = int(0.3 * SR); t = np.arange(L) / SR
+            stomp = np.sin(2 * np.pi * 48 * t) * np.exp(-t / 0.06) + band(rng.standard_normal(L), 200, 2500) * np.exp(-t / 0.025) * 0.6
+            stomp += sum(np.sin(2 * np.pi * 760 * r * t) * np.exp(-t / (0.1 / r)) for r in (1, 2.6)) * 0.12
+            i0 = int(i * gap * SR)
+            out[i0:i0 + L] += stomp * (0.6 + 0.4 * i / max(1, n - 1))
+        return out * 0.7
+    if name == "glass_break":
+        # the impact, the frame tearing, a shower of glass, shards tinkling down for a while
+        s = 3.0; t = t_(s)
+        hit = (np.sin(2 * np.pi * 45 * t) * 0.9 + band(noise(s), 60, 1200) * 0.7) * np.exp(-t / 0.12)
+        smash = band(noise(s), 1500, 11000) * np.exp(-t / 0.25) * 0.9
+        f = 300 - 120 * np.minimum(t / 0.5, 1)
+        wrench = np.tanh(3 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * band(noise(s), 200, 3000) * np.exp(-t / 0.3) * 0.35
+        tink = np.zeros(len(t))
+        for k in range(70):
+            i0 = int(min(rng.exponential(0.5) + 0.05, s - 0.2) * SR); L = int(0.12 * SR); tt = np.arange(L) / SR
+            fr = rng.uniform(2500, 7500)
+            tink[i0:i0 + L] += np.sin(2 * np.pi * fr * tt) * np.exp(-tt / 0.03) * rng.uniform(0.05, 0.2)
+        return hit + smash + wrench + tink
     if name == "water":
         s = a[0] if a else 4; t = t_(s)
         return band(noise(s), 300, 4000) * 0.25 * np.minimum(t / 2, 1)

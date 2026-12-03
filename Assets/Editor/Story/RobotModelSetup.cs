@@ -174,7 +174,11 @@ namespace VXR.EditorTools.Story
 
             Anim(ChokePath, "ChokeLift", 0, -1, false);
             Anim(StandPath, "Seated", 0, 1, true);
-            foreach (var (path, clip, end) in ExtraAnimations()) Anim(path, clip, 0, -1, end == AnimEnd.Loop);
+            foreach (var (path, clip, end) in ExtraAnimations())
+            {
+                if (Ranges.TryGetValue(clip, out var r)) Anim(path, clip, r.first, r.last, end == AnimEnd.Loop, relative: true);
+                else Anim(path, clip, 0, -1, end == AnimEnd.Loop);
+            }
         }
 
         static void Tex(string path, bool srgb, TextureImporterType type, int size)
@@ -188,8 +192,15 @@ namespace VXR.EditorTools.Story
             t.SaveAndReimport();
         }
 
+        /// <summary>
+        /// Extra animations that use only part of their file (frames counted from the clip's own start).
+        /// Run: the running strides of "Standing Jump Running To Run Forward", one left-right cycle, so it loops.
+        /// </summary>
+        static readonly System.Collections.Generic.Dictionary<string, (float first, float last)> Ranges =
+            new System.Collections.Generic.Dictionary<string, (float first, float last)> { ["Run"] = (36f, 57f) };
+
         /// <summary>Humanoid clip, kept in place (root motion baked into the pose).</summary>
-        static void Anim(string path, string clipName, float first, float last, bool loop)
+        static void Anim(string path, string clipName, float first, float last, bool loop, bool relative = false)
         {
             var m = (ModelImporter)AssetImporter.GetAtPath(path);
             m.animationType = ModelImporterAnimationType.Human;
@@ -199,10 +210,11 @@ namespace VXR.EditorTools.Story
             m.importCameras = m.importLights = false;
             var src = m.defaultClipAnimations.First();
             src.name = clipName;
-            src.firstFrame = first;
-            if (last >= 0) src.lastFrame = last;
+            float start = relative ? src.firstFrame : 0f;
+            src.firstFrame = start + first;
+            if (last >= 0) src.lastFrame = start + last;
             src.loopTime = loop;
-            src.loopPose = false;
+            src.loopPose = loop && relative;   // a cut-out cycle: blend its ends so the loop doesn't pop
             src.lockRootRotation = true;  src.keepOriginalOrientation = true;
             src.lockRootHeightY = true;   src.keepOriginalPositionY = true;
             src.lockRootPositionXZ = true; src.keepOriginalPositionXZ = true;

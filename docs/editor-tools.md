@@ -17,6 +17,7 @@ a setting. Everything is under the **VXR** menu.
 | **Render Preview Images** | `HallwayPreview.cs` | Renders still previews to `Logs/vxr_preview_*.png` (hall, bench, window, truck, sky). |
 | **Settings > Add Settings Menu** | `SettingsSetup.cs` | Adds the pause / settings menu (volume sliders, Firefly hints) and gives every AudioSource a `SoundVolume` (which slider it follows). Keeps existing settings; run again after adding sounds. Batch: `VXR.EditorTools.SettingsSetup.Batch`. |
 | **Story > Add Firefly Hint** | `Story/FireflySetup.cs` | Adds the firefly swarm and its material and wires it to the Story Director. Batch: `VXR.EditorTools.Story.FireflySetup.Batch`. |
+| **Story > Set Up Robot Rampage** | `Story/RampageSetup.cs` | The Rampage ending's break-out: damaged window mesh, glass particles, the robot's run path (grid search for a clear route), its sounds, and the ending set to use it. Batch: `VXR.EditorTools.Story.RampageSetup.Batch`. |
 
 ## Typical workflows
 

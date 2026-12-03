@@ -287,7 +287,9 @@ namespace VXR.Story
                 if (robot != null && !string.IsNullOrEmpty(e.robotAnimation)) robot.Trigger(e.robotAnimation);
                 yield return HandlerSays(e.line);
             }
-            if (e.robotAttacks && robot != null)
+            if (e.robotBreaksOut && rampage != null)
+                yield return rampage.Rampage(this);
+            else if (e.robotAttacks && robot != null)
             {
                 yield return robot.Jumpscare(defaultJumpscareSound != null ? defaultJumpscareSound : PlaceholderScare(), null);
                 yield return new WaitForSeconds(1.2f);

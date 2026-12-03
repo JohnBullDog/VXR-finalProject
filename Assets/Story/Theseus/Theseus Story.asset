@@ -49,6 +49,7 @@ MonoBehaviour:
       robotCues: []
       robotAttacks: 0
       agentSilences: 1
+      robotBreaksOut: 0
       flickerLightsSeconds: 0
       afterFade: {fileID: 0}
       fadeSeconds: 1.5
@@ -75,10 +76,11 @@ MonoBehaviour:
       name: 'Ending: Rampage'
       line: {fileID: 8300000, guid: 990c440d99f554a46a541d6cc66a3b61, type: 3}
       speaker: 1
-      robotAnimation: 
+      robotAnimation: Stand
       robotCues: []
-      robotAttacks: 1
+      robotAttacks: 0
       agentSilences: 0
+      robotBreaksOut: 1
       flickerLightsSeconds: 0
       afterFade: {fileID: 8300000, guid: 7338da608bff37244a8a72945e023f36, type: 3}
       fadeSeconds: 1.5
@@ -109,6 +111,7 @@ MonoBehaviour:
       robotCues: []
       robotAttacks: 0
       agentSilences: 0
+      robotBreaksOut: 0
       flickerLightsSeconds: 1.6
       afterFade: {fileID: 8300000, guid: 7ce6fba9f1b76e94aba684e62eeb22ee, type: 3}
       fadeSeconds: 3

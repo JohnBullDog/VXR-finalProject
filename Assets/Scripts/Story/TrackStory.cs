@@ -88,6 +88,9 @@ namespace VXR.Story
         [Tooltip("The AAD agent (Story Director > Agent) comes for the player: he appears in the blinks of the lights " +
                  "while the line plays, walks up, talks to the handler and shoots (StoryAgent).")]
         public bool agentSilences;
+        [Tooltip("After the line the robot roars, runs past the player and crashes out through a window " +
+                 "(Story Director > Rampage, RobotRampage). Used instead of Robot Attacks.")]
+        public bool robotBreaksOut;
         [Tooltip("The lights flicker hard for this many seconds as the ending starts (Lights Out). 0 = no flicker.")]
         public float flickerLightsSeconds;
         [Tooltip("Plays over black after the fade.")]
