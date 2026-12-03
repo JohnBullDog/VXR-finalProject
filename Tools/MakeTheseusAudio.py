@@ -171,8 +171,17 @@ FILES = {
     "STING_Truth_Wrong":   [X("static", 0.4), ("THESEUS_BROKEN", "not yet"), X("static", 0.3), ("THESEUS_BROKEN", "I don't remember that yet"), X("static", 0.3)],
 
     # ---------------- endings
-    "END_Silenced": [("HANDLER", "Thank you for your cooperation. Remain seated."), P(1.0), X("footsteps", 7), X("door"), P(0.5),
-                     ("AGENT", "Assessment complete?"), ("HANDLER", "Complete."), ("AGENT", "Right."), P(0.8), ("AGENT", "Don't get up."), P(1.0)],
+    # Silenced: the handler's line + the agent's approach from the computer; the agent's own lines play from the
+    # agent (StoryAgent, 3D on his head), the handler's reply from the computer again.
+    "END_Silenced": [("HANDLER", "Thank you for your cooperation. Remain seated."), P(1.0), X("footsteps", 7), X("door"), P(0.5)],
+    "END_Silenced_AgentAsk": [("AGENT", "Assessment complete?")],
+    "END_Silenced_HandlerReply": [("HANDLER", "Complete.")],
+    "END_Silenced_AgentLast": [("AGENT", "Right."), P(0.8), ("AGENT", "Don't get up.")],
+    # one-shot sounds for the agent and the lights-out event
+    "SFX_Gunshot": [X("gunshot")],
+    "SFX_AgentSteps": [X("boots", 6)],
+    "SFX_LightsOut": [X("power_down")],
+    "SFX_LightsOn": [X("power_up")],
     "END_Rampage_Line": [("THESEUS_CORRUPT", "Built. To. Kill.")],
     "END_Rampage_After": [X("iron_steps", 6), X("crash"), P(0.5), X("alarm", 6), P(1.0), ("WHISPER", "Thank you.")],
     "END_Escape_Line": [("THESEUS", "I'm Theseus. He built me to stop it. Not to be it."), P(0.8), X("static", 1.0),
@@ -328,6 +337,41 @@ def sfx(name, *a):
         s = a[0] if a else 5; t = t_(s)
         f = np.where((t % 1.0) < 0.5, 660, 520)
         return band(np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)), 300, 2000) * 0.12 * np.minimum(t / 1, 1)
+    if name == "gunshot":
+        # crack + body thump, then the ringing in your ears (it carries on over black)
+        s = 3.2; t = t_(s)
+        crack = band(noise(s), 800, 10000) * np.exp(-t / 0.012) * 1.0
+        body = (np.sin(2 * np.pi * 55 * t) * 0.9 + band(noise(s), 80, 800) * 0.6) * np.exp(-t / 0.09)
+        tail = reverb(band(noise(0.6), 200, 4000) * np.exp(-np.arange(int(0.6 * SR)) / SR / 0.05), 1.4, 0.6)
+        tail = np.concatenate([tail, np.zeros(max(0, len(t) - len(tail)))])[:len(t)] * 0.35
+        ring = np.sin(2 * np.pi * 3950 * t) * 0.07 * np.minimum(t / 0.25, 1) * np.exp(-t / 1.6)
+        return crack + body + tail + ring
+    if name == "boots":
+        n = a[0] if a else 6
+        gap = 0.52
+        out = np.zeros(int((n * gap + 0.4) * SR))
+        for i in range(n):
+            L = int(0.3 * SR); t = np.arange(L) / SR
+            heel = np.sin(2 * np.pi * 85 * t) * np.exp(-t / 0.04) + band(rng.standard_normal(L), 400, 3500) * np.exp(-t / 0.015) * 0.5
+            gear = band(rng.standard_normal(L), 2500, 8000) * np.exp(-((t - 0.06) / 0.03) ** 2) * 0.12   # kit rattling
+            i0 = int((i * gap + rng.uniform(-0.02, 0.02)) * SR)
+            out[i0:i0 + L] += (heel + gear) * (0.85 + 0.15 * rng.uniform())
+        return out * 0.6
+    if name in ("power_down", "power_up"):
+        s = 1.4; t = t_(s)
+        L = int(0.15 * SR); tt = np.arange(L) / SR
+        clunk = np.zeros(len(t))
+        clunk[:L] = (np.sin(2 * np.pi * 70 * tt) * np.exp(-tt / 0.03) + band(rng.standard_normal(L), 1500, 8000) * np.exp(-tt / 0.006)) * 0.9
+        if name == "power_down":   # breaker clunk, the mains hum dying away
+            env = np.exp(-t / 0.35); f = 120 * (1 - 0.35 * np.minimum(t / 0.6, 1))
+        else:                      # breaker clunk, tubes ticking, the hum coming back
+            env = np.minimum(t / 0.5, 1) * np.exp(-np.maximum(t - 0.8, 0) / 0.25)
+            f = 120 * (0.8 + 0.2 * np.minimum(t / 0.4, 1))
+            for k in range(4):
+                i0 = int(rng.uniform(0.12, 0.7) * SR)
+                clunk[i0:i0 + L // 3] += band(rng.standard_normal(L // 3), 2000, 9000) * np.exp(-tt[:L // 3] / 0.004) * 0.4
+        hum = (np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.4 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * env * 0.18
+        return clunk + hum
     if name == "water":
         s = a[0] if a else 4; t = t_(s)
         return band(noise(s), 300, 4000) * 0.25 * np.minimum(t / 2, 1)
@@ -373,9 +417,13 @@ def trim(x, thresh=0.01):
     return x[max(0, idx[0] - 600): idx[-1] + 2000] if len(idx) else x
 
 def main():
+    # optional: only rebuild some files, e.g.  MakeTheseusAudio.py END_Silenced SFX_   (name prefixes)
+    import sys
+    only = sys.argv[1:]
+    files = {k: v for k, v in FILES.items() if not only or any(k.startswith(p) for p in only)}
     # 1. speak every distinct line once
     speech = {}
-    for segs in FILES.values():
+    for segs in files.values():
         for s in segs:
             if s[0] in ROLES:
                 key = f"{s[0]}|{s[1]}"
@@ -392,7 +440,7 @@ def main():
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps, "-Json", jpath, "-OutDir", TMP], check=True)
 
     # 2. assemble each file
-    for name, segs in FILES.items():
+    for name, segs in files.items():
         parts = []
         for s in segs:
             if s[0] == "pause": parts.append(np.zeros(int(s[1] * SR)))
@@ -404,8 +452,9 @@ def main():
         dest = os.path.join(VO if name in VO_FILES else OUT, name + ".wav")
         write_wav(dest, x)
         print(f"{name}: {len(x) / SR:.1f} s{'  (screen)' if name in VO_FILES else ''}")
-    write_wav(os.path.join(OUT, "MUSIC_OutOfOrder.wav"), music(), 0.7)
-    print("MUSIC_OutOfOrder")
+    if not only:
+        write_wav(os.path.join(OUT, "MUSIC_OutOfOrder.wav"), music(), 0.7)
+        print("MUSIC_OutOfOrder")
 
 if __name__ == "__main__":
     main()

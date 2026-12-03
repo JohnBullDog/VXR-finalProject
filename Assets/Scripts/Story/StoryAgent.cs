@@ -1,0 +1,252 @@
+using System.Collections;
+using UnityEngine;
+
+namespace VXR.Story
+{
+    /// <summary>
+    /// The AAD agent sent to silence the player in the Silenced (comply) ending.
+    /// He isn't in the room until the ending: the lights blink out and each time they come back he's somewhere new
+    /// (the doorway behind the unit, then closer), then he walks up to the table, has a word with the handler and
+    /// shoots. The screen cuts to black on the shot.
+    ///
+    /// Built by VXR > Story > Set Up Agent And Lights Out (model, animations, rifle, spawn points, timings).
+    /// The Story Director runs <see cref="Silence"/> for a track ending with "Agent Silences" ticked.
+    /// Uses <see cref="LightsOut"/> for the blinks (without one he just appears).
+    /// </summary>
+    [RequireComponent(typeof(Animator))]
+    public class StoryAgent : MonoBehaviour
+    {
+        public Animator animator;
+        [Tooltip("Empty = the scene's Lights Out.")]
+        public LightsOut lightsOut;
+
+        [Header("Where he appears")]
+        [Tooltip("Each blink of the lights, he's standing at the next of these, facing the player.")]
+        public Transform[] appearPoints;
+        [Tooltip("Last blink: he's here, and walks (the animation's own steps) to Stop At when the lights come back.")]
+        public Transform walkFrom;
+        [Tooltip("Where he stops, beside the table.")]
+        public Transform stopAt;
+
+        [Header("Timing")]
+        [Tooltip("Seconds after the ending starts before the first blink (his footsteps and the door are in the ending's line).")]
+        public float firstBlinkAt = 8.8f;
+        [Tooltip("Seconds between the lights coming back and the next blink.")]
+        public float blinkGap = 2.6f;
+        [Tooltip("How long each blink stays dark.")]
+        public float darkSeconds = 0.9f;
+        [Tooltip("Pause after the lights come back before he starts walking.")]
+        public float walkDelay = 0.5f;
+
+        [Header("Animation (set by the setup)")]
+        public string readyTrigger = "Ready";
+        public string walkTrigger = "Walk";
+        [Tooltip("Length of the walk-to-stop clip (seconds).")]
+        public float walkSeconds = 3.5f;
+        [Tooltip("How far the walk-to-stop clip carries him (metres; used to place Walk From).")]
+        public float walkDistance = 2f;
+        [Tooltip("Optional Animator trigger for the shot. Empty = he stays in his stance and raises the rifle with IK.")]
+        public string shootAnimTrigger = "";
+        [Tooltip("Seconds to bring the rifle up to aim at the player (IK).")]
+        public float raiseSeconds = 0.55f;
+        [Tooltip("Held on aim before the shot.")]
+        public float aimHoldSeconds = 0.35f;
+        [Tooltip("Aim point below the player's eyes (metres).")]
+        public float aimBelowEyes = 0.08f;
+
+        [Header("Rifle in the hand (measured by the setup)")]
+        [Tooltip("The barrel's direction, in the right hand's space.")]
+        public Vector3 barrelInHand = Vector3.forward;
+        [Tooltip("The rifle's up (sights), in the right hand's space.")]
+        public Vector3 upInHand = Vector3.up;
+        [Tooltip("Where the support hand holds the rifle, along the barrel from the grip (metres).")]
+        public float foregripDistance = 0.3f;
+        [Tooltip("Seconds to turn to the player after the walk.")]
+        public float turnSeconds = 0.6f;
+        [Tooltip("How much his upper body follows his eyes onto the player (aims the rifle down at a seated player).")]
+        [Range(0, 1)] public float lookBodyWeight = 0.45f;
+
+        [Header("Voice and sound")]
+        [Tooltip("3D, on his head.")]
+        public AudioSource voice;
+        [Tooltip("3D, at his feet/rifle: footsteps and the shot.")]
+        public AudioSource body;
+        public AudioClip askLine;
+        [Tooltip("The handler's answer, from the computer.")]
+        public AudioClip handlerReply;
+        public AudioClip lastLine;
+        public AudioClip steps;
+        public AudioClip gunshot;
+        [Tooltip("Beat between his last word and the shot.")]
+        public float pauseBeforeShot = 0.4f;
+
+        [Header("The shot")]
+        public Light muzzleFlash;
+        public float flashSeconds = 0.05f;
+        [Tooltip("Cut to black on the shot (otherwise the ending's normal fade).")]
+        public bool cutToBlack = true;
+
+        Transform _head;
+        float _look;   // look-at IK weight
+        float _aim;    // rifle-up IK weight
+        float _kick;   // recoil, 1 -> 0
+
+        void Reset() => animator = GetComponent<Animator>();
+
+        void Awake()
+        {
+            if (animator == null) animator = GetComponent<Animator>();
+            if (muzzleFlash != null) muzzleFlash.enabled = false;
+        }
+
+        Vector3 PlayerHead()
+        {
+            if (_head == null && Camera.main != null) _head = Camera.main.transform;
+            return _head != null ? _head.position : transform.position + transform.forward * 1.5f + Vector3.up * 1.2f;
+        }
+
+        Quaternion FacePlayer(Vector3 from)
+        {
+            var d = PlayerHead() - from; d.y = 0;
+            return d.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(d.normalized, Vector3.up) : transform.rotation;
+        }
+
+        void Appear(Vector3 pos, Quaternion rot, string trigger)
+        {
+            animator.applyRootMotion = false;
+            transform.SetPositionAndRotation(pos, rot);
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
+            animator.Rebind();
+            animator.Update(0f);
+            if (!string.IsNullOrEmpty(trigger)) animator.SetTrigger(trigger);
+            _look = 1f; _aim = 0f;
+        }
+
+        /// <summary>For editor previews/tools: holds him looking at the player with the rifle raised by <paramref name="weight"/>.</summary>
+        public void PreviewAim(float weight) { _look = 1f; _aim = Mathf.Clamp01(weight); }
+
+        /// <summary>Hidden, back where it started (Restart reloads the scene anyway).</summary>
+        public void Hide() => gameObject.SetActive(false);
+
+        /// <summary>
+        /// The whole Silenced sequence. Runs on the Story Director (this object starts inactive); the ending's line is
+        /// already playing from the computer when it starts.
+        /// </summary>
+        public IEnumerator Silence(StoryDirector director)
+        {
+            var lo = lightsOut != null ? lightsOut : LightsOut.Instance;
+            yield return new WaitForSeconds(firstBlinkAt);
+
+            // he's there each time the lights come back
+            if (appearPoints != null)
+                foreach (var p in appearPoints)
+                {
+                    if (p == null) continue;
+                    if (lo != null) yield return lo.Blink(darkSeconds, () => Appear(p.position, FacePlayer(p.position), readyTrigger));
+                    else Appear(p.position, FacePlayer(p.position), readyTrigger);
+                    yield return new WaitForSeconds(blinkGap);
+                }
+
+            // last blink: at the start of the walk
+            if (walkFrom != null && stopAt != null)
+            {
+                var dir = stopAt.position - walkFrom.position; dir.y = 0;
+                var rot = dir.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(dir.normalized, Vector3.up) : walkFrom.rotation;
+                if (lo != null) yield return lo.Blink(darkSeconds, () => Appear(walkFrom.position, rot, readyTrigger));
+                else Appear(walkFrom.position, rot, readyTrigger);
+                yield return new WaitForSeconds(walkDelay);
+
+                animator.applyRootMotion = true;
+                animator.SetTrigger(walkTrigger);
+                if (body != null && steps != null) { body.clip = steps; body.loop = false; body.Play(); }
+                yield return new WaitForSeconds(walkSeconds * 0.92f);
+                animator.applyRootMotion = false;
+                if (body != null) body.Stop();
+
+                // settle: turn to the player and take up the last few centimetres to the mark
+                Vector3 p0 = transform.position, p1 = new Vector3(stopAt.position.x, p0.y, stopAt.position.z);
+                if ((p1 - p0).sqrMagnitude > 0.5f * 0.5f) p1 = p0;   // way off (blocked?): stay where he is
+                Quaternion r0 = transform.rotation, r1 = FacePlayer(p1);
+                for (float t = 0; t < turnSeconds; t += Time.deltaTime)
+                {
+                    float k = Mathf.SmoothStep(0, 1, t / turnSeconds);
+                    transform.SetPositionAndRotation(Vector3.Lerp(p0, p1, k), Quaternion.Slerp(r0, r1, k));
+                    yield return null;
+                }
+                transform.SetPositionAndRotation(p1, r1);
+            }
+            else if (!gameObject.activeSelf && stopAt != null)
+                Appear(stopAt.position, FacePlayer(stopAt.position), readyTrigger);
+
+            // a word with the handler
+            yield return new WaitForSeconds(0.4f);
+            yield return Say(askLine);
+            yield return director.HandlerSays(handlerReply);
+            yield return new WaitForSeconds(0.3f);
+            yield return Say(lastLine);
+            yield return new WaitForSeconds(pauseBeforeShot);
+
+            // the shot: rifle up onto the player, a beat, fire
+            if (!string.IsNullOrEmpty(shootAnimTrigger)) animator.SetTrigger(shootAnimTrigger);
+            for (float t = 0; t < raiseSeconds; t += Time.deltaTime)
+            {
+                _aim = Mathf.SmoothStep(0, 1, t / raiseSeconds);
+                yield return null;
+            }
+            _aim = 1f;
+            yield return new WaitForSeconds(aimHoldSeconds);
+            _kick = 1f;
+            if (body != null && gunshot != null) body.PlayOneShot(gunshot);
+            else if (gunshot != null) AudioSource.PlayClipAtPoint(gunshot, transform.position + Vector3.up * 1.4f);
+            if (muzzleFlash != null) muzzleFlash.enabled = true;
+            if (cutToBlack && director.fader != null) yield return director.fader.FadeOut(0f);
+            yield return new WaitForSeconds(flashSeconds);
+            if (muzzleFlash != null) muzzleFlash.enabled = false;
+            _look = 0f;
+            yield return new WaitForSeconds(gunshot != null ? Mathf.Min(gunshot.length, 2.5f) : 1f);   // the ringing, over black
+        }
+
+        IEnumerator Say(AudioClip clip)
+        {
+            if (clip == null) yield break;
+            if (voice != null) voice.PlayOneShot(clip);
+            else AudioSource.PlayClipAtPoint(clip, transform.position + Vector3.up * 1.6f);
+            yield return new WaitForSeconds(clip.length);
+        }
+
+        void Update()
+        {
+            if (_kick > 0f) _kick = Mathf.Max(0f, _kick - Time.deltaTime / 0.15f);
+        }
+
+        void OnAnimatorIK(int layer)
+        {
+            if (animator == null) return;
+            var target = PlayerHead() - Vector3.up * aimBelowEyes;
+            animator.SetLookAtWeight(_look, lookBodyWeight, 0.9f, 0f, 0.5f);
+            if (_look > 0f) animator.SetLookAtPosition(target);
+
+            if (_aim <= 0f)
+            {
+                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f); animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f); animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+                return;
+            }
+            // shouldered: grip just in front of the right shoulder, barrel on the player; support hand on the foregrip
+            var shoulderBone = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Vector3 shoulder = shoulderBone != null ? shoulderBone.position : transform.position + Vector3.up * 1.45f + transform.right * 0.18f;
+            Vector3 aim = (target - shoulder).normalized;
+            Vector3 grip = shoulder + aim * 0.26f - transform.right * 0.04f - Vector3.up * 0.07f - aim * (0.06f * _kick);
+            aim = (target - grip).normalized;
+            var handRot = Quaternion.LookRotation(aim, Vector3.up) *
+                          Quaternion.Inverse(Quaternion.LookRotation(barrelInHand.normalized, upInHand.normalized));
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, _aim);
+            animator.SetIKRotationWeight(AvatarIKGoal.RightHand, _aim);
+            animator.SetIKPosition(AvatarIKGoal.RightHand, grip);
+            animator.SetIKRotation(AvatarIKGoal.RightHand, handRot);
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _aim * 0.9f);
+            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+            animator.SetIKPosition(AvatarIKGoal.LeftHand, grip + aim * foregripDistance - Vector3.up * 0.04f);
+        }
+    }
+}

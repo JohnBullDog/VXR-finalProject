@@ -25,9 +25,13 @@ namespace VXR
         public float tickCooldown = 0.12f;
         [Range(0, 1)] public float tickVolume = 0.35f;
 
+        /// <summary>Set by <see cref="LightsOut"/>: the power is off, so the hum fades out (the ballast goes silent too).</summary>
+        [System.NonSerialized] public bool powerCut;
+
         AudioSource _audio;
         float _last;
         float _cooldown;
+        float _power = 1f;
 
         void Awake()
         {
@@ -44,9 +48,10 @@ namespace VXR
 
         void Update()
         {
-            if (source == null) { _audio.volume = volume; return; }
+            _power = Mathf.MoveTowards(_power, powerCut ? 0f : 1f, Time.deltaTime * 8f);
+            if (source == null) { _audio.volume = volume * _power; return; }
             float k = source.enabled && source.gameObject.activeInHierarchy ? Mathf.Clamp01(source.intensity / fullIntensity) : 0f;
-            _audio.volume = Mathf.Lerp(darkVolume, volume, k);
+            _audio.volume = Mathf.Lerp(darkVolume, volume, k) * _power;
             _audio.pitch = 0.97f + 0.03f * k;
 
             _cooldown -= Time.deltaTime;

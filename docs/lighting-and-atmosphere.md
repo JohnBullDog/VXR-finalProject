@@ -74,3 +74,28 @@ window matches. Material knobs: `Drop Opacity`, `Beaded Drops Amount`, `Running 
 **VXR > Bake Lighting** (or Window > Rendering > Lighting > Generate). Settings asset:
 `Assets/Scenes/Hallway_Lighting.lighting` — Progressive GPU, 10 texels/unit, 2048 max, non-directional, AO.
 Bakes take ~20 s–2 min on an RTX 3080.
+
+## Lights Out
+
+`Lights Out` (`Assets/Scripts/LightsOut.cs`) cuts the power for a moment so things can move or appear while the
+player can't see. While it's dark:
+
+- every realtime light is off (the flicker, the truck's headlight, the flashlight's beam), except **Keep On** (the moonlight on the street);
+- the baked lighting is swapped for black: lightmaps, light probes and reflection probes (the scene's own data is never changed);
+- the flashlight is dead: its switch still clicks, and it comes back on if the switch is left on;
+- the truck outside vanishes and pauses mid-pass; video screens go black; the tube hum stops;
+- **Extra Darkness** (0.45) dims the whole view a little more, the windows included.
+
+A breaker clunk plays going out and coming back (`SFX_LightsOut` / `SFX_LightsOn`), with a short stutter each way.
+
+| Use | |
+|---|---|
+| `yield return LightsOut.Instance.Blink(1.2f, () => thing.position = closer);` | blink; the callback runs the instant it's black |
+| `LightsOut.Instance.BlinkNow()` / `BlinkFor(seconds)` | from any UnityEvent (records, seats, triggers) |
+| `GoDark()` / `LightsOn()` | stay dark as long as you like |
+| `yield return Stutter(seconds)` | flicker hard without staying out (the Escape ending uses it) |
+| `LightsOut.IsDark`, `onDark` / `onLight` | check / react |
+| Record Effects: `LightsOutBlink`, `LightsOutStart` / `LightsOutStop` | wire to a record's On Play / On Stop |
+
+Track endings have **Flicker Lights Seconds** (a stutter as the ending starts) and **Agent Silences** (the AAD agent
+comes for the player through the blinks: `StoryAgent`).

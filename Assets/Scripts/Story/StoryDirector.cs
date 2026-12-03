@@ -27,6 +27,10 @@ namespace VXR.Story
         [Tooltip("The computer screen that shows the prompt videos.")]
         public VideoScreen computer;
         public StoryRobot robot;
+        [Tooltip("The agent for track endings with Agent Silences ticked (the Silenced ending).")]
+        public StoryAgent agent;
+        [Tooltip("Lights-out event (blinks, flickers). Empty = the scene's one, if any.")]
+        public LightsOut lightsOut;
         public ScreenFader fader;
         [Tooltip("Restart / Continue menu shown on black after a game over or an ending. Empty = a default one is made at runtime.")]
         public StoryEndMenu endMenu;

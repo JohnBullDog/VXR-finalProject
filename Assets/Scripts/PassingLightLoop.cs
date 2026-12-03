@@ -69,6 +69,31 @@ namespace VXR
             }
         }
 
+        bool _blackout;
+
+        /// <summary>
+        /// Used by <see cref="LightsOut"/>: true hides the car and its headlight and pauses it where it is;
+        /// false brings it back exactly as it was (mid-pass or waiting).
+        /// </summary>
+        public void SetBlackout(bool on)
+        {
+            if (on == _blackout) return;
+            _blackout = on;
+            enabled = !on;
+            if (on)
+            {
+                if (spot) spot.enabled = false;
+                if (car) car.SetActive(false);
+                if (engine && Application.isPlaying) engine.Pause();
+            }
+            else if (_driving)
+            {
+                if (spot) spot.enabled = true;
+                if (car) car.SetActive(true);
+                if (engine && Application.isPlaying) engine.UnPause();
+            }
+        }
+
         /// <summary>Starts the next pass right away (if the car isn't already driving).</summary>
         public void DriveNow()
         {

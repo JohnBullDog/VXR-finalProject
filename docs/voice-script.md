@@ -150,7 +150,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 > Assessment complete.
 
 ### Ending: Silenced
-`VO_End_Silenced` (HANDLER, then AGENT)
+`END_Silenced` (HANDLER and the footsteps, from the computer), `END_Silenced_AgentAsk` / `END_Silenced_AgentLast` (AGENT, from the agent himself), `END_Silenced_HandlerReply` (HANDLER). The agent comes up the hall behind you in the blinks of the lights, then walks up beside the table.
 
 > HANDLER: Thank you for your cooperation. Remain seated.
 > [the screen goes dark. Footsteps in the hall, unhurried. A door.]

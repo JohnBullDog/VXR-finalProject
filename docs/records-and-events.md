@@ -20,7 +20,7 @@ Take it off (or swap in another) and its **On Stop** event fires.
 | Each record | `XRGrabInteractable`, `Rigidbody`, `BoxCollider`, `RecordData`, `RecordRest` | Grabbable; `RecordData` holds the title and the On Play / On Stop events. `RecordRest` keeps it exactly in place (kinematic) until first picked up, then it's normal physics. |
 | `Record Player Socket` | `RecordSocketInteractor` | Snap socket on the platter that only accepts objects with `RecordData`. Shows a ghost preview on hover. |
 | `Record Player Socket` | `RecordPlayer` | Spins the seated record and invokes its events. Also has player-level events: `On Record Started (string title)`, `On Record Stopped`. |
-| `Record Effects` | `RecordEffects` | The example effects (`FlickerSurgeStart/Stop`, `CallCar`, `RevealStart/Stop`, `BloodMoonStart/Stop`). |
+| `Record Effects` | `RecordEffects` | The example effects (`FlickerSurgeStart/Stop`, `CallCar`, `LightsOutBlink`, `LightsOutStart/Stop`, `RevealStart/Stop`, `BloodMoonStart/Stop`). |
 
 Records use light probes (not lightmaps) so they look right wherever they're put.
 

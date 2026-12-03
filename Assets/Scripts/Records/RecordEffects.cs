@@ -44,6 +44,11 @@ namespace VXR
         // ---- Call the Car: the truck drives past right away
         public void CallCar() { Init(); if (car) car.DriveNow(); }
 
+        // ---- Lights Out: the power blinks out (see LightsOut). Start = out until Stop; Blink = one short blink.
+        public void LightsOutStart() { if (LightsOut.Instance) LightsOut.Instance.GoDark(); }
+        public void LightsOutStop() { if (LightsOut.Instance) LightsOut.Instance.LightsOn(); }
+        public void LightsOutBlink() { if (LightsOut.Instance) LightsOut.Instance.BlinkNow(); }
+
         // ---- The Reveal: the flicker light holds on, so the character's silhouette stays visible
         public void RevealStart() { Init(); if (flicker) flicker.holdOn = true; }
         public void RevealStop() { Init(); if (flicker) flicker.holdOn = false; }

@@ -48,6 +48,8 @@ MonoBehaviour:
       robotAnimation: 
       robotCues: []
       robotAttacks: 0
+      agentSilences: 1
+      flickerLightsSeconds: 0
       afterFade: {fileID: 0}
       fadeSeconds: 1.5
       gameOver: 1
@@ -76,6 +78,8 @@ MonoBehaviour:
       robotAnimation: 
       robotCues: []
       robotAttacks: 1
+      agentSilences: 0
+      flickerLightsSeconds: 0
       afterFade: {fileID: 8300000, guid: 7338da608bff37244a8a72945e023f36, type: 3}
       fadeSeconds: 1.5
       gameOver: 1
@@ -104,6 +108,8 @@ MonoBehaviour:
       robotAnimation: Stand
       robotCues: []
       robotAttacks: 0
+      agentSilences: 0
+      flickerLightsSeconds: 1.6
       afterFade: {fileID: 8300000, guid: 7ce6fba9f1b76e94aba684e62eeb22ee, type: 3}
       fadeSeconds: 3
       gameOver: 0

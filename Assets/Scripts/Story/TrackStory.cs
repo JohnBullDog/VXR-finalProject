@@ -85,6 +85,11 @@ namespace VXR.Story
         public List<RobotCue> robotCues = new List<RobotCue>();
         [Tooltip("The robot attacks the player after the line (the jumpscare).")]
         public bool robotAttacks;
+        [Tooltip("The AAD agent (Story Director > Agent) comes for the player: he appears in the blinks of the lights " +
+                 "while the line plays, walks up, talks to the handler and shoots (StoryAgent).")]
+        public bool agentSilences;
+        [Tooltip("The lights flicker hard for this many seconds as the ending starts (Lights Out). 0 = no flicker.")]
+        public float flickerLightsSeconds;
         [Tooltip("Plays over black after the fade.")]
         public AudioClip afterFade;
         public float fadeSeconds = 2.5f;

@@ -144,7 +144,9 @@ namespace VXR.EditorTools.Story
                         new TrackStep { record = recs["C4"], handlerReaction = A("VO_P4_After"), nextPrompt = V("Prompt_C5") },
                         new TrackStep { record = recs["C5"] },
                     },
-                    ending = new TrackEnding { name = "Ending: Silenced", line = A("END_Silenced"), speaker = EndingSpeaker.Computer, fadeSeconds = 1.5f, gameOver = true },
+                    // the AAD agent comes through the blinks of the lights (VXR > Story > Set Up Agent And Lights Out)
+                    ending = new TrackEnding { name = "Ending: Silenced", line = A("END_Silenced"), speaker = EndingSpeaker.Computer, fadeSeconds = 1.5f, gameOver = true,
+                                               agentSilences = true },
                 },
                 new StoryTrack
                 {
@@ -170,7 +172,8 @@ namespace VXR.EditorTools.Story
                         new TrackStep { record = recs["T3"] },
                     },
                     ending = new TrackEnding { name = "Ending: Escape", line = A("END_Escape_Line"), speaker = EndingSpeaker.Robot,
-                                               robotAnimation = "Stand", afterFade = A("END_Escape_After"), fadeSeconds = 3f, gameOver = false },
+                                               robotAnimation = "Stand", afterFade = A("END_Escape_After"), fadeSeconds = 3f, gameOver = false,
+                                               flickerLightsSeconds = 1.6f },   // "the lights flicker hard"
                 },
             };
             EditorUtility.SetDirty(story);
@@ -203,7 +206,7 @@ namespace VXR.EditorTools.Story
             return hits.Length > 0 ? hits[0].collider.name : "the floor (nothing hit)";
         }
 
-        static void ConfigureAudioImports()
+        internal static void ConfigureAudioImports()
         {
             foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { Dir + "/Audio" }))
             {

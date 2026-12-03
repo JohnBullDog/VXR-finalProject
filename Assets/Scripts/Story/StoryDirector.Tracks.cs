@@ -177,7 +177,7 @@ namespace VXR.Story
         }
 
         /// <summary>A line from the handler, through the computer's speaker.</summary>
-        IEnumerator HandlerSays(AudioClip clip)
+        internal IEnumerator HandlerSays(AudioClip clip)
         {
             if (clip == null) yield break;
             var src = computer != null ? computer.audioOut : null;
@@ -218,8 +218,18 @@ namespace VXR.Story
             SetAccepting(false);
             _trackCanContinue = false;
             if (computer != null) computer.TurnOff();
+            var lo = lightsOut != null ? lightsOut : LightsOut.Instance;
+            if (e.flickerLightsSeconds > 0 && lo != null) StartCoroutine(lo.Stutter(e.flickerLightsSeconds));
 
-            if (e.speaker == EndingSpeaker.Robot && robot != null)
+            bool agentShot = false;
+            if (e.agentSilences && agent != null)
+            {
+                // the line (handler + footsteps) plays from the computer while he comes through the blinks
+                StartCoroutine(HandlerSays(e.line));
+                yield return agent.Silence(this);
+                agentShot = agent.cutToBlack && fader != null;
+            }
+            else if (e.speaker == EndingSpeaker.Robot && robot != null)
                 yield return robot.Speak(e.line, e.robotAnimation, e.robotCues, settle: false);
             else
             {
@@ -233,7 +243,7 @@ namespace VXR.Story
             }
 
             if (e.gameOver) onGameOver.Invoke(); else onEnding.Invoke();
-            if (fader != null) yield return fader.FadeOut(e.fadeSeconds);
+            if (fader != null && !agentShot) yield return fader.FadeOut(e.fadeSeconds);
             if (e.afterFade != null)
             {
                 var at = Camera.main != null ? Camera.main.transform.position : transform.position;

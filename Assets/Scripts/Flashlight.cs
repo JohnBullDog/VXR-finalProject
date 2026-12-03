@@ -47,8 +47,14 @@ namespace VXR
         Material _lensMat;
         Transform _head;
         bool _owned;
+        /// <summary>True while the beam is actually shining.</summary>
         public bool IsOn { get; private set; }
+        /// <summary>Where the switch is (on can still be dark during a power cut).</summary>
+        public bool WantsOn { get; private set; }
         public bool IsHolstered { get; private set; }
+
+        /// <summary>Set by <see cref="LightsOut"/>: the beam won't light (the switch still clicks) until it's cleared.</summary>
+        [System.NonSerialized] public bool powerCut;
 
         void Awake()
         {
@@ -76,15 +82,19 @@ namespace VXR
 
         void OnActivated(ActivateEventArgs _) => Toggle();
 
-        public void Toggle() => Set(!IsOn, true);
+        public void Toggle() => Set(!WantsOn, true);
+
+        /// <summary>Re-applies the switch position (after a power cut ends, say).</summary>
+        public void Refresh() => Set(WantsOn, false);
 
         public void Set(bool on, bool click = true)
         {
-            IsOn = on;
-            if (beam != null) beam.enabled = on;
+            WantsOn = on;
+            IsOn = on && !powerCut;
+            if (beam != null) beam.enabled = IsOn;
             if (_lensMat != null)
             {
-                if (on) { _lensMat.EnableKeyword("_EMISSION"); _lensMat.SetColor("_EmissionColor", lensOnColor * lensOnIntensity); }
+                if (IsOn) { _lensMat.EnableKeyword("_EMISSION"); _lensMat.SetColor("_EmissionColor", lensOnColor * lensOnIntensity); }
                 else _lensMat.SetColor("_EmissionColor", Color.black);
             }
             var clip = on ? onClick : offClick;
