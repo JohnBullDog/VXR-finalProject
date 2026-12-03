@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3f1c0d4a67b28246914e7337f990e04, type: 3}
+  m_Name: Test Story
+  m_EditorClassIdentifier: Assembly-CSharp::VXR.Story.StoryGraph
+  nodes:
+  - rid: 2914211183844655186
+  - rid: 2914211183844655187
+  - rid: 2914211183844655188
+  - rid: 2914211183844655189
+  - rid: 2914211183844655190
+  - rid: 2914211183844655191
+  references:
+    version: 2
+    RefIds:
+    - rid: 2914211183844655186
+      type: {class: StartNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: 3e97978c3c8f41989673a7acab0e04f0
+        position: {x: 0, y: 200}
+        label: Start (test)
+        notes: 
+        delay: 2
+        next: c6287b5f74de4fe7b3edd34279cb0d97
+    - rid: 2914211183844655187
+      type: {class: PromptNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: c6287b5f74de4fe7b3edd34279cb0d97
+        position: {x: 320, y: 120}
+        label: 'Prompt 1: who called?'
+        notes: 'Right: The Phone Call. Wrong: The Accident. Static (always available)
+          just plays, then waits again.'
+        promptVideo: {fileID: 32900000, guid: e03c9381f8b18cb4e96e7685644432c2, type: 3}
+        choices:
+        - record: {fileID: 11400000, guid: d142340f21244d64083e3e37b6a78b75, type: 2}
+          recordingOverride: {fileID: 0}
+          robotAnimation: 
+          next: d1b0ff55d3c049c09e135d935dc4b8df
+        - record: {fileID: 11400000, guid: 70a5c953cdd82d044a4b9aabf9130751, type: 2}
+          recordingOverride: {fileID: 0}
+          robotAnimation: 
+          next: 01783fba464f45559432dec9c2863309
+        otherRecordsNext: c6287b5f74de4fe7b3edd34279cb0d97
+    - rid: 2914211183844655188
+      type: {class: PromptNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: d1b0ff55d3c049c09e135d935dc4b8df
+        position: {x: 820, y: 40}
+        label: 'Prompt 2: what happened after?'
+        notes: 'Two right answers, two branches: The Accident -> Ending A, The Argument
+          -> Ending B.'
+        promptVideo: {fileID: 32900000, guid: 87afbb616cf48c64d9e5948324b8da3d, type: 3}
+        choices:
+        - record: {fileID: 11400000, guid: 70a5c953cdd82d044a4b9aabf9130751, type: 2}
+          recordingOverride: {fileID: 0}
+          robotAnimation: 
+          next: a33c1d0d8c7d4040bee88a49edd02dbb
+        - record: {fileID: 11400000, guid: d1337aa5c970e134fb2ee66b6a66debe, type: 2}
+          recordingOverride: {fileID: 0}
+          robotAnimation: 
+          next: f168a8d475734d48a72e4a9ca756947b
+        - record: {fileID: 11400000, guid: d142340f21244d64083e3e37b6a78b75, type: 2}
+          recordingOverride: {fileID: 0}
+          robotAnimation: 
+          next: 01783fba464f45559432dec9c2863309
+        otherRecordsNext: 
+    - rid: 2914211183844655189
+      type: {class: JumpscareNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: 01783fba464f45559432dec9c2863309
+        position: {x: 820, y: 560}
+        label: 'Wrong: jumpscare'
+        notes: 
+        sound: {fileID: 0}
+        robotAnimation: 
+        holdSeconds: 1.5
+    - rid: 2914211183844655190
+      type: {class: EndingNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: a33c1d0d8c7d4040bee88a49edd02dbb
+        position: {x: 1320, y: 0}
+        label: Ending A
+        notes: 
+        finalLine: {fileID: 8300000, guid: 51085ad32b6385842809874d5cae968a, type: 3}
+        robotAnimation: 
+        fadeSeconds: 3
+    - rid: 2914211183844655191
+      type: {class: EndingNode, ns: VXR.Story, asm: Assembly-CSharp}
+      data:
+        guid: f168a8d475734d48a72e4a9ca756947b
+        position: {x: 1320, y: 300}
+        label: Ending B
+        notes: 
+        finalLine: {fileID: 8300000, guid: df3eb81895726f64d9938c00c17868ff, type: 3}
+        robotAnimation: 
+        fadeSeconds: 3
