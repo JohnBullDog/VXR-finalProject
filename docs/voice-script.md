@@ -13,7 +13,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 | **THE ENTITY** | The fae. Never named in game: just "it". | Gentle, courteous, amused, *very* close to the mic. Never lies: every line is literally true. Unhurried, like it has all the time there is. Can be layered/processed later. |
 | **THESEUS** | The robot. | Speaks rarely and briefly. Starts broken (fragments, static), ends clear and steady. Process through the record player: thin and boxy at first, fuller by the end. |
 | **ARI** | Carpenter's daughter (about 8). | One or two lines only, in a memory. |
-| **MARA** | Carpenter's wife. | One line, in a memory. Optional. |
+| **MARA** | Carpenter's wife. | One line, in a memory (Truth 3), like Ari's: the entity's lure, warm but wrong. |
 | **AGENT VOSS / AGENT LEE** | The AAD recovery team. | Professional, tense, radio-compressed. |
 | **AAD CLERK** | Reads the intake log. | Bored administrative voice. |
 | **AGENT (ending)** | The one sent to silence you. | Calm. Almost polite. |
@@ -265,7 +265,8 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 `REC_T3_ForgiveMe` (THESEUS's memory of the night. Carpenter's lines are as Theseus heard them: through iron, in the room. The entity is present. Ari's voice is the entity's lure.)
 
 > ARI [distant, echoing, wrong]: Daddy? Daddy, it's cold in here.
-> CARPENTER: Ari? Ari! [running footsteps]
+> MARA [distant, echoing, wrong, warm]: Come inside, love. We're both here. We've been waiting for you.
+> CARPENTER: Ari? Mara! [running footsteps]
 > ENTITY [gentle]: She's quite safe. They both are. Would you like to see them again?
 > CARPENTER: Give them back.
 > ENTITY: I can't give back what was paid. But I can take you to them. It's very simple. Wipe the machine, and you'll be with your family again.
@@ -323,3 +324,32 @@ Entity or Truth disk out of order: it plays a few seconds, then the jumpscare (u
 - **Theseus's lines get clearer** the further the Truth track goes: T1's breakthrough is mostly static, T2 has one word, T3 and the ending are clean.
 - **Carpenter's lines in T2 and T3** are the emotional core. Record them in one sitting if possible.
 - **Ari's line in T3** is the entity imitating her, so the delivery should be *almost* right, a little too even.
+
+## Generated voices (until there are voice actors)
+
+`Tools/MakeTheseusAudio.py` speaks every line and applies each role's processing (radio, computer speaker, entity,
+whisper, memory). The female roles, and the Entity, use **Kokoro** (free, Apache-2.0 text-to-speech that runs on this PC);
+the rest use the Windows voices (Microsoft David / Zira).
+
+| Role | Kokoro voice |
+|---|---|
+| Handler | `bf_lily` (Lily, British), speed 0.95 |
+| Entity | `bm_lewis` (Lewis, British), speed 0.9 |
+| Whisper (the Entity, whispered) | `bm_lewis`, speed 0.9 |
+| System (the computer) | `af_aoede` (Aoede, American) |
+| Agent Lee | `af_river` (River, American), speed 1.05 |
+| Ari | `af_bella` (Bella, American), pitched up |
+| Mara | `bf_isabella` (Isabella, British), speed 0.92 |
+
+The voices are set in the `KOKORO` table at the top of `MakeTheseusAudio.py`.
+
+**Setup (once):** make the Kokoro environment, `py -3.12 -m venv Tools/.venv-tts`, then
+`Tools/.venv-tts/Scripts/pip install kokoro soundfile`. The model downloads on first use into `Tools/_kokoro_cache`.
+These folders are gitignored. Without that environment the script falls back to the Windows voices.
+
+**Rebuild:** run `MakeTheseusAudio.py` with Blender's Python (it needs numpy), optionally with file-name prefixes
+(e.g. `REC_E VO_`). Then run `python Tools/MakeTheseusScreens.py` (needs Pillow and ffmpeg) so the prompt videos pick
+up the new screen voice-overs.
+
+**Auditions:** `Tools/.venv-tts/Scripts/python.exe Tools/make_voice_samples.py [ROLE ...]` writes one WAV per role
+to `Tools/_voice_samples`, with each candidate voice announced.

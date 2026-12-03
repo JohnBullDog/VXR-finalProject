@@ -39,7 +39,22 @@ ROLES = {
     "CLERK":      (DAVID, "medium", "+8%",  "tape"),
     "SYSTEM":     (ZIRA,  "medium", "-10%", "system"),
     "AGENT":      (DAVID, "low",    "-20%", "room"),
+    "MARA":       (ZIRA,  "medium", "-10%", "memory_wrong"),
 }
+
+# Roles spoken by Kokoro (free, Apache-2.0 neural text-to-speech, runs on this PC) instead of Windows' voices:
+# role -> (Kokoro voice, speed). Needs the Kokoro environment (docs/voice-script.md, "Generated voices");
+# without it these roles fall back to the Windows voice above.
+KOKORO = {
+    "HANDLER": ("bf_lily", 0.95),   # chosen: Lily, British
+    "ENTITY":  ("bm_lewis", 0.9),   # chosen: Lewis, British
+    "WHISPER": ("bm_lewis", 0.9),   # the Entity's own voice, whispered
+    "SYSTEM":  ("af_aoede", 1.0),   # chosen: Aoede, American
+    "LEE":     ("af_river", 1.05),  # chosen: River, American
+    "ARI":  ("af_bella", 1.0),      # chosen from the audition (option D), pitched up a little less than before
+    "MARA": ("bf_isabella", 0.92),  # chosen: Isabella, British
+}
+KOKORO_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".venv-tts", "Scripts", "python.exe")
 
 P = lambda s: ("pause", s)          # silence
 X = lambda name, *a: ("sfx", name) + a
@@ -142,7 +157,9 @@ FILES = {
                        ("CARPENTER_LIVE", "I think it is. I think it's the same ship as long as it's still going where it was going."), P(0.8),
                        ("CARPENTER_LIVE", "That's your name. Theseus. Say it back to me."), P(1.0),
                        ("THESEUS", "Theseus."), P(0.4), ("CARPENTER_LIVE", "There he is.")],
-    "REC_T3_ForgiveMe": [("ARI", "Daddy? Daddy, it's cold in here."), P(0.5), ("CARPENTER_LIVE", "Ari? Ari!"), X("footsteps", 4),
+    "REC_T3_ForgiveMe": [("ARI", "Daddy? Daddy, it's cold in here."), P(0.4),
+                         ("MARA", "Come inside, love. We're both here. We've been waiting for you."), P(0.5),
+                         ("CARPENTER_LIVE", "Ari? Mara!"), X("footsteps", 4),
                          ("ENTITY", "She's quite safe. They both are. Would you like to see them again?"),
                          ("CARPENTER_LIVE", "Give them back."),
                          ("ENTITY", "I can't give back what was paid. But I can take you to them. It's very simple. Wipe the machine, and you'll be with your family again."), P(2.0),
@@ -245,7 +262,7 @@ def comb(x, ms, fb=0.5):
 def norm(x, peak=0.9):
     return x / (np.max(np.abs(x)) + 1e-9) * peak
 
-def process(x, kind):
+def process(x, kind, kokoro=False):
     if kind == "computer":
         return band(x, 180, 5500) * 1.0
     if kind == "tape":
@@ -277,8 +294,10 @@ def process(x, kind):
         e = process(x, "entity")[:len(r)]
         return np.tanh(2 * (r + 0.7 * np.pad(e, (0, max(0, len(r) - len(e))))))
     if kind == "child_wrong":
-        up = resample(x, 1.22)
+        up = resample(x, 1.12 if kokoro else 1.22)   # Kokoro's voice: a little less lift
         return reverb(up + 0.15 * whisperize(up), 1.0, 0.35)
+    if kind == "memory_wrong":   # Mara: the same distant, wrong echo as Ari's lure, at her own pitch
+        return reverb(x + 0.15 * whisperize(x), 1.0, 0.35)
     return x
 
 
@@ -440,7 +459,11 @@ def music():
 
 def read_wav(path):
     with wave.open(path) as w:
-        return np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
+        x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
+        sr = w.getframerate()
+    if sr != SR:   # Kokoro speaks at 24 kHz
+        x = np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x)
+    return x
 
 def write_wav(path, x, peak=0.9):
     x = norm(x, peak)
@@ -465,16 +488,28 @@ def main():
             if s[0] in ROLES:
                 key = f"{s[0]}|{s[1]}"
                 if key not in speech: speech[key] = f"l{len(speech):04d}"
-    items = []
+    use_kokoro = os.path.exists(KOKORO_PY)
+    if not use_kokoro and any(r in KOKORO for r in (k.split("|", 1)[0] for k in speech)):
+        print("Kokoro environment not found (Tools/.venv-tts): using Windows voices for", ", ".join(KOKORO))
+    items, kitems = [], []
     for key, sid in speech.items():
         role, text = key.split("|", 1)
+        if use_kokoro and role in KOKORO:
+            kitems.append({"id": sid, "voice": KOKORO[role][0], "speed": KOKORO[role][1], "text": text})
+            continue
         voice, pitch, rate, _ = ROLES[role]
         items.append({"id": sid, "voice": voice, "pitch": pitch, "rate": rate, "text": text})
     os.makedirs(TMP, exist_ok=True)
-    jpath = os.path.join(TMP, "lines.json")
-    with open(jpath, "w", encoding="utf-8") as f: json.dump(items, f)
-    ps = os.path.join(ROOT, "Tools", "tts_synth.ps1")
-    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps, "-Json", jpath, "-OutDir", TMP], check=True)
+    if items:
+        jpath = os.path.join(TMP, "lines.json")
+        with open(jpath, "w", encoding="utf-8") as f: json.dump(items, f)
+        ps = os.path.join(ROOT, "Tools", "tts_synth.ps1")
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps, "-Json", jpath, "-OutDir", TMP], check=True)
+    if kitems:
+        kpath = os.path.join(TMP, "kokoro_lines.json")
+        with open(kpath, "w", encoding="utf-8") as f: json.dump(kitems, f)
+        subprocess.run([KOKORO_PY, os.path.join(ROOT, "Tools", "kokoro_say.py"), kpath, TMP], check=True)
+    kokoro_ids = {it["id"] for it in kitems}
 
     # 2. assemble each file
     for name, segs in files.items():
@@ -483,8 +518,9 @@ def main():
             if s[0] == "pause": parts.append(np.zeros(int(s[1] * SR)))
             elif s[0] == "sfx": parts.append(sfx(s[1], *s[2:]))
             else:
-                x = trim(read_wav(os.path.join(TMP, speech[f"{s[0]}|{s[1]}"] + ".wav")))
-                parts.append(norm(process(x, ROLES[s[0]][3]), 0.8)); parts.append(np.zeros(int(0.25 * SR)))
+                sid = speech[f"{s[0]}|{s[1]}"]
+                x = trim(read_wav(os.path.join(TMP, sid + ".wav")))
+                parts.append(norm(process(x, ROLES[s[0]][3], kokoro=sid in kokoro_ids), 0.8)); parts.append(np.zeros(int(0.25 * SR)))
         x = np.concatenate([np.zeros(int(0.15 * SR))] + parts + [np.zeros(int(0.3 * SR))])
         dest = os.path.join(VO if name in VO_FILES else OUT, name + ".wav")
         write_wav(dest, x)

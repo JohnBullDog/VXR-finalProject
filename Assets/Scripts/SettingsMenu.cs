@@ -23,7 +23,7 @@ namespace VXR
         [Tooltip("Turns the firefly hint on / off (its label shows the current state).")]
         public Button fireflyButton;
         public TMP_Text fireflyLabel;
-        [Tooltip("Volume sliders (0..1).")]
+        [Tooltip("Volume sliders (0..1; the middle is normal volume, right of it louder).")]
         public Slider effectsSlider, voicesSlider, musicSlider;
         public Button closeButton;
         [Tooltip("Freeze the game (time, sound, videos) while the menu is open.")]
@@ -82,15 +82,15 @@ namespace VXR
         {
             if (s == null) return;
             s.minValue = 0f; s.maxValue = 1f;
-            s.onValueChanged.AddListener(v => GameSettings.SetVolume(kind, v));
+            s.onValueChanged.AddListener(v => GameSettings.SetLevel(kind, v));
         }
 
         void Refresh()
         {
             if (fireflyLabel != null) fireflyLabel.text = "Firefly hints: " + (GameSettings.FireflyHints ? "ON" : "OFF");
-            if (effectsSlider != null) effectsSlider.SetValueWithoutNotify(GameSettings.Volume(SoundKind.Effects));
-            if (voicesSlider != null) voicesSlider.SetValueWithoutNotify(GameSettings.Volume(SoundKind.Voices));
-            if (musicSlider != null) musicSlider.SetValueWithoutNotify(GameSettings.Volume(SoundKind.Music));
+            if (effectsSlider != null) effectsSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Effects));
+            if (voicesSlider != null) voicesSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Voices));
+            if (musicSlider != null) musicSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Music));
         }
 
         public void Open()
@@ -213,15 +213,15 @@ namespace VXR
             canvas.renderMode = RenderMode.WorldSpace;
             cgo.AddComponent<TrackedDeviceGraphicRaycaster>();
             var rt = (RectTransform)cgo.transform;
-            rt.sizeDelta = new Vector2(760, 760);
-            rt.localScale = Vector3.one * 0.001f;   // 0.76 m square
+            rt.sizeDelta = new Vector2(760, 840);
+            rt.localScale = Vector3.one * 0.001f;   // 0.76 m x 0.84 m
 
             var panel = Child(rt, "Panel");
             Stretch(panel);
             panel.gameObject.AddComponent<Image>().color = new Color(0.04f, 0.05f, 0.05f, 0.92f);
 
             var title = Child(panel, "Title");
-            title.anchorMin = new Vector2(0, 0.86f); title.anchorMax = new Vector2(1, 0.98f);
+            title.anchorMin = new Vector2(0, 0.87f); title.anchorMax = new Vector2(1, 0.98f);
             title.offsetMin = title.offsetMax = Vector2.zero;
             var tt = title.gameObject.AddComponent<TextMeshProUGUI>();
             tt.text = "PAUSED";
@@ -230,12 +230,24 @@ namespace VXR
             tt.color = new Color(0.88f, 0.92f, 0.88f);
 
             menu.canvas = canvas;
-            menu.effectsSlider = MakeSlider(panel, "Sound Effects", 0.70f);
-            menu.voicesSlider = MakeSlider(panel, "Voices", 0.58f);
-            menu.musicSlider = MakeSlider(panel, "Music", 0.46f);
-            menu.fireflyButton = MakeButton(panel, "Firefly Hints", new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.38f), out menu.fireflyLabel);
+            menu.effectsSlider = MakeSlider(panel, "Sound Effects", 0.73f);
+            menu.voicesSlider = MakeSlider(panel, "Voices", 0.63f);
+            menu.musicSlider = MakeSlider(panel, "Music", 0.53f);
+            menu.fireflyButton = MakeButton(panel, "Firefly Hints", new Vector2(0.08f, 0.33f), new Vector2(0.92f, 0.45f), out menu.fireflyLabel);
             menu.fireflyLabel.text = "Firefly hints: OFF";
-            menu.closeButton = MakeButton(panel, "Resume", new Vector2(0.3f, 0.05f), new Vector2(0.7f, 0.18f), out _);
+            // under the switch: what it's for
+            var note = Child(panel, "Firefly Hints Note");
+            note.anchorMin = new Vector2(0.08f, 0.21f); note.anchorMax = new Vector2(0.92f, 0.32f);
+            note.offsetMin = note.offsetMax = Vector2.zero;
+            var nt = note.gameObject.AddComponent<TextMeshProUGUI>();
+            nt.text = "Recommended only if you're stuck. Fireflies gather at the next record of each story path " +
+                      "after a while without one played. Turn it back off once you're moving again.";
+            nt.fontSize = 24;
+            nt.fontStyle = FontStyles.Italic;
+            nt.alignment = TextAlignmentOptions.Top;
+            nt.textWrappingMode = TextWrappingModes.Normal;
+            nt.color = new Color(0.62f, 0.66f, 0.62f);
+            menu.closeButton = MakeButton(panel, "Resume", new Vector2(0.3f, 0.05f), new Vector2(0.7f, 0.17f), out _);
 
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;   // UI
             cgo.SetActive(false);
@@ -298,7 +310,7 @@ namespace VXR
             var s = sr.gameObject.AddComponent<Slider>();
             s.fillRect = fill; s.handleRect = handle; s.targetGraphic = hi;
             s.direction = Slider.Direction.LeftToRight;
-            s.minValue = 0f; s.maxValue = 1f; s.value = 1f;
+            s.minValue = 0f; s.maxValue = 1f; s.value = 0.5f;
             var colors = s.colors;
             colors.highlightedColor = new Color(0.45f, 0.75f, 0.5f);
             colors.pressedColor = new Color(0.3f, 0.55f, 0.35f);

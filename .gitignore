@@ -146,3 +146,6 @@ crashlytics-build.properties
 # intermediate placeholder voice-overs (already muxed into Assets/Story/Theseus/Video)
 Tools/_theseus_vo/
 Tools/__pycache__/
+Tools/.venv-tts/
+Tools/_kokoro_cache/
+Tools/_voice_samples/
