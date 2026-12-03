@@ -20,6 +20,8 @@ namespace VXR.Story
         public int LastTrack => _lastTrack;
         /// <summary>True while the story waits for a record to be put on.</summary>
         public bool IsWaitingForRecord => _state == State.WaitingForRecord;
+        /// <summary>The story has started and hasn't reached an ending or a fatal jumpscare.</summary>
+        public bool IsInPlay => _state == State.WaitingForRecord || _state == State.RobotPlaying;
 
         void StartTracks()
         {

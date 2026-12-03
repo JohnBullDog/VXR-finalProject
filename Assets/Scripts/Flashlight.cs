@@ -56,6 +56,13 @@ namespace VXR
         /// <summary>Set by <see cref="LightsOut"/>: the beam won't light (the switch still clicks) until it's cleared.</summary>
         [System.NonSerialized] public bool powerCut;
 
+        /// <summary>
+        /// Brightness multiplier for the beam (1 = normal). Set every frame by something that wants it to flicker
+        /// (the Skeleton Stalker, so the beam never quite reaches it); put it back to 1 when done.
+        /// </summary>
+        [System.NonSerialized] public float flicker = 1f;
+        float _beamIntensity = -1f;
+
         void Awake()
         {
             _grab = GetComponent<XRGrabInteractable>();
@@ -159,6 +166,11 @@ namespace VXR
 
         void LateUpdate()
         {
+            if (beam != null)
+            {
+                if (_beamIntensity < 0f) _beamIntensity = beam.intensity;
+                beam.intensity = _beamIntensity * Mathf.Clamp01(flicker);
+            }
             if (IsHolstered) FollowHolster();
         }
 
