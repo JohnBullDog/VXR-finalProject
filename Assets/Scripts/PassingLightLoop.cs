@@ -126,7 +126,7 @@ namespace VXR
             if (engine)   // fade the engine in/out at the ends of the road, like the headlight
             {
                 float de = Vector3.Distance(start, end) * Mathf.Min(u, 1f - u);
-                engine.volume = engineVolume * Mathf.SmoothStep(0f, 1f, fadeDistance > 0 ? de / (fadeDistance * 1.5f) : 1f);
+                engine.volume = engineVolume * GameSettings.Volume(SoundKind.Effects) * Mathf.SmoothStep(0f, 1f, fadeDistance > 0 ? de / (fadeDistance * 1.5f) : 1f);
             }
             Vector3 travel = end - start;
             if (travel.sqrMagnitude > 1e-6f)

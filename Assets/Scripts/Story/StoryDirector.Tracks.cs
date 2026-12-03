@@ -61,10 +61,57 @@ namespace VXR.Story
 
         void Update()
         {
-            if (trackStory == null || _state != State.WaitingForRecord || trackStory.idleReminder == null) return;
+            if (trackStory == null) return;
+            UpdateFireflyHint();
+            if (_state != State.WaitingForRecord || trackStory.idleReminder == null) return;
             if (computer != null && computer.IsPlaying) { _idle = 0f; return; }   // still talking
             _idle += Time.deltaTime;
             if (_idle >= trackStory.idleReminderSeconds) { _idle = 0f; StartCoroutine(HandlerSays(trackStory.idleReminder)); }
+        }
+
+        float _hintIdle;
+
+        /// <summary>The record the player should play next: the next step of the track they're on (track mode), or null.</summary>
+        public RecordData NextRecord()
+        {
+            if (trackStory == null || _progress == null || trackStory.tracks.Count == 0) return null;
+            int t = _lastTrack >= 0 ? _lastTrack : Mathf.Clamp(trackStory.startTrack, 0, trackStory.tracks.Count - 1);
+            var steps = trackStory.tracks[t].steps;
+            if (_progress[t] >= steps.Count) return null;
+            var want = steps[_progress[t]].record;
+            if (want == null) return null;
+            foreach (var r in _records)
+                if (r != null && r.story == want && r.gameObject.activeInHierarchy && recordPlayer.Playing != r) return r;
+            return null;
+        }
+
+        // after fireflyHintSeconds of waiting without a record played, fireflies gather around the next one;
+        // they scatter when it's picked up or anything goes on the turntable, and the wait starts over
+        void UpdateFireflyHint()
+        {
+            if (fireflies == null) return;
+            if (_state != State.WaitingForRecord || !GameSettings.FireflyHints)   // off in the Settings Menu by default
+            {
+                _hintIdle = 0f;
+                if (fireflies.IsShowing) fireflies.Hide();
+                return;
+            }
+            var next = NextRecord();
+            var grab = next != null ? next.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() : null;
+            if (next == null || (grab != null && grab.isSelected))
+            {
+                _hintIdle = 0f;
+                if (fireflies.IsShowing) fireflies.Hide();
+                return;
+            }
+            if (fireflies.IsShowing) { if (fireflies.Target != next.transform) fireflies.Show(next.transform); return; }
+            if (computer != null && computer.IsPlaying) return;   // the prompt is still playing: the wait starts after it
+            _hintIdle += Time.deltaTime;
+            if (_hintIdle >= fireflyHintSeconds)
+            {
+                Debug.Log($"[Story] no record for {fireflyHintSeconds:0} s: fireflies gather at {next.name}", next);
+                fireflies.Show(next.transform);
+            }
         }
 
         void OnTrackRecordSeated(RecordData record)
@@ -118,6 +165,9 @@ namespace VXR.Story
             if (screenOffWhileRobotTalks && computer != null) computer.TurnOff();
 
             bool done = false;
+            // the robot's speaker plays voices, out-of-order music, or jumpscare stings: follow the matching slider
+            if (robot != null)
+                SoundVolume.SetKind(robot.voice, kind != Play.OutOfOrder ? SoundKind.Voices : deadly ? SoundKind.Effects : SoundKind.Music);
             var speaking = StartCoroutine(SpeakThen(clip, anim, cues, () => done = true));
             bool locked = window <= 0f;
             for (float time = 0f; !done; time += Time.deltaTime)
@@ -132,7 +182,7 @@ namespace VXR.Story
                     }
                     if (!harmless)
                     {
-                        if (escapeSound != null) AudioSource.PlayClipAtPoint(escapeSound, recordPlayer.transform.position, 0.9f);
+                        if (escapeSound != null) SoundVolume.PlayAt(escapeSound, recordPlayer.transform.position, 0.9f);
                         Debug.Log($"[Story] pulled after {time:0.0} s" + (deadly ? ": jumpscare escaped" : ""), record);
                         onRecordPulled.Invoke(deadly);
                         if (escapeReturnDelay > 0) yield return new WaitForSeconds(escapeReturnDelay);
@@ -182,7 +232,7 @@ namespace VXR.Story
             if (clip == null) yield break;
             var src = computer != null ? computer.audioOut : null;
             if (src != null) src.PlayOneShot(clip);
-            else AudioSource.PlayClipAtPoint(clip, transform.position);
+            else SoundVolume.PlayAt(clip, transform.position, 1f, SoundKind.Voices);
             yield return new WaitForSeconds(clip.length);
         }
 
@@ -218,6 +268,7 @@ namespace VXR.Story
             SetAccepting(false);
             _trackCanContinue = false;
             if (computer != null) computer.TurnOff();
+            if (robot != null) SoundVolume.SetKind(robot.voice, SoundKind.Voices);
             var lo = lightsOut != null ? lightsOut : LightsOut.Instance;
             if (e.flickerLightsSeconds > 0 && lo != null) StartCoroutine(lo.Stutter(e.flickerLightsSeconds));
 
@@ -247,7 +298,7 @@ namespace VXR.Story
             if (e.afterFade != null)
             {
                 var at = Camera.main != null ? Camera.main.transform.position : transform.position;
-                AudioSource.PlayClipAtPoint(e.afterFade, at, 1f);
+                SoundVolume.PlayAt(e.afterFade, at, 1f, SoundKind.Voices);
                 yield return new WaitForSeconds(e.afterFade.length);
             }
             ShowEndMenu(e.gameOver);

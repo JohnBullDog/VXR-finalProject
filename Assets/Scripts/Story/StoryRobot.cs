@@ -188,7 +188,7 @@ namespace VXR.Story
             if (sound != null)
             {
                 if (voice != null) voice.PlayOneShot(sound, 1f);
-                else AudioSource.PlayClipAtPoint(sound, transform.position, 1f);
+                else SoundVolume.PlayAt(sound, transform.position, 1f);
             }
             StartCoroutine(ScareMechanics());
             var target = jumpscareTarget != null ? jumpscareTarget : (Camera.main != null ? Camera.main.transform : null);

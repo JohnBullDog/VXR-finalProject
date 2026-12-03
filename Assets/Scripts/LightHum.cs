@@ -49,9 +49,9 @@ namespace VXR
         void Update()
         {
             _power = Mathf.MoveTowards(_power, powerCut ? 0f : 1f, Time.deltaTime * 8f);
-            if (source == null) { _audio.volume = volume * _power; return; }
+            if (source == null) { _audio.volume = volume * _power * GameSettings.Volume(SoundKind.Effects); return; }
             float k = source.enabled && source.gameObject.activeInHierarchy ? Mathf.Clamp01(source.intensity / fullIntensity) : 0f;
-            _audio.volume = Mathf.Lerp(darkVolume, volume, k) * _power;
+            _audio.volume = Mathf.Lerp(darkVolume, volume, k) * _power * GameSettings.Volume(SoundKind.Effects);
             _audio.pitch = 0.97f + 0.03f * k;
 
             _cooldown -= Time.deltaTime;

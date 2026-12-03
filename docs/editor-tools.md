@@ -15,6 +15,8 @@ a setting. Everything is under the **VXR** menu.
 | **Set Up Records** | `HallwayRecords.cs` | Makes the records grabbable, builds the turntable socket, wires each record's events. |
 | **Set Up Computer Screen** | `HallwayVideo.cs` | Builds the video screen on the desk computer and loads every clip in `Assets/Videos/`. Also run by **Set Up Baked Lighting**. |
 | **Render Preview Images** | `HallwayPreview.cs` | Renders still previews to `Logs/vxr_preview_*.png` (hall, bench, window, truck, sky). |
+| **Settings > Add Settings Menu** | `SettingsSetup.cs` | Adds the pause / settings menu (volume sliders, Firefly hints) and gives every AudioSource a `SoundVolume` (which slider it follows). Keeps existing settings; run again after adding sounds. Batch: `VXR.EditorTools.SettingsSetup.Batch`. |
+| **Story > Add Firefly Hint** | `Story/FireflySetup.cs` | Adds the firefly swarm and its material and wires it to the Story Director. Batch: `VXR.EditorTools.Story.FireflySetup.Batch`. |
 
 ## Typical workflows
 

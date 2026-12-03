@@ -197,7 +197,7 @@ namespace VXR.Story
             yield return new WaitForSeconds(aimHoldSeconds);
             _kick = 1f;
             if (body != null && gunshot != null) body.PlayOneShot(gunshot);
-            else if (gunshot != null) AudioSource.PlayClipAtPoint(gunshot, transform.position + Vector3.up * 1.4f);
+            else if (gunshot != null) SoundVolume.PlayAt(gunshot, transform.position + Vector3.up * 1.4f);
             if (muzzleFlash != null) muzzleFlash.enabled = true;
             if (cutToBlack && director.fader != null) yield return director.fader.FadeOut(0f);
             yield return new WaitForSeconds(flashSeconds);
@@ -210,7 +210,7 @@ namespace VXR.Story
         {
             if (clip == null) yield break;
             if (voice != null) voice.PlayOneShot(clip);
-            else AudioSource.PlayClipAtPoint(clip, transform.position + Vector3.up * 1.6f);
+            else SoundVolume.PlayAt(clip, transform.position + Vector3.up * 1.6f, 1f, SoundKind.Voices);
             yield return new WaitForSeconds(clip.length);
         }
 

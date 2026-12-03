@@ -32,6 +32,10 @@ namespace VXR.Story
         [Tooltip("Lights-out event (blinks, flickers). Empty = the scene's one, if any.")]
         public LightsOut lightsOut;
         public ScreenFader fader;
+        [Tooltip("Fireflies that gather around the next record when the player hasn't played one for a while (track mode). Empty = no hint.")]
+        public FireflyHint fireflies;
+        [Tooltip("Seconds without a record played (while the story waits for one) before the fireflies come.")]
+        public float fireflyHintSeconds = 90f;
         [Tooltip("Restart / Continue menu shown on black after a game over or an ending. Empty = a default one is made at runtime.")]
         public StoryEndMenu endMenu;
 
@@ -206,7 +210,7 @@ namespace VXR.Story
                     // pulled off in time: cut the robot off and give the prompt back
                     StopCoroutine(speaking);
                     if (robot != null) robot.StopSpeaking(escapeRobotAnimation);
-                    if (escapeSound != null) AudioSource.PlayClipAtPoint(escapeSound, recordPlayer.transform.position, 0.9f);
+                    if (escapeSound != null) SoundVolume.PlayAt(escapeSound, recordPlayer.transform.position, 0.9f);
                     Debug.Log($"[Story] record pulled after {t:0.0} s" + (wrong ? ": jumpscare escaped" : ""), record);
                     onRecordPulled.Invoke(wrong);
                     if (escapeReturnDelay > 0) yield return new WaitForSeconds(escapeReturnDelay);
@@ -243,7 +247,7 @@ namespace VXR.Story
             var sound = j != null && j.sound != null ? j.sound
                       : defaultJumpscareSound != null ? defaultJumpscareSound : PlaceholderScare();
             if (robot != null) yield return robot.Jumpscare(sound, j?.robotAnimation);
-            else AudioSource.PlayClipAtPoint(sound, Camera.main ? Camera.main.transform.position : transform.position);
+            else SoundVolume.PlayAt(sound, Camera.main ? Camera.main.transform.position : transform.position);
             yield return new WaitForSeconds(j != null ? j.holdSeconds : 1.5f);
             onGameOver.Invoke();
             if (fader != null) yield return fader.FadeOut(gameOverFadeSeconds);
