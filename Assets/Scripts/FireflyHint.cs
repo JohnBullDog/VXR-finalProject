@@ -13,6 +13,8 @@ namespace VXR
     {
         [Tooltip("VXR/Firefly material (additive glow).")]
         public Material material;
+        [Tooltip("This swarm's glow colour (e.g. a slight tint per story track). Its light takes the same colour.")]
+        public Color color = new Color(0.85f, 1f, 0.35f, 1f);
         [Range(1, 40)] public int count = 14;
         [Tooltip("Size of one fly's glow quad, in metres (each fly gets a random size in this range).")]
         public Vector2 size = new Vector2(0.035f, 0.055f);
@@ -59,8 +61,8 @@ namespace VXR
                 if (sh != null) material = new Material(sh);
             }
             _mat = material != null ? new Material(material) : null;
-            if (_mat != null) _mat.SetFloat(FadeId, 0f);
-            if (glowLight != null) { glowLight.intensity = 0f; glowLight.shadows = LightShadows.None; glowLight.enabled = false; }
+            if (_mat != null) { _mat.SetFloat(FadeId, 0f); _mat.SetColor("_Color", color); }
+            if (glowLight != null) { glowLight.color = color; glowLight.intensity = 0f; glowLight.shadows = LightShadows.None; glowLight.enabled = false; }
             Build();
             SetVisible(false);
         }

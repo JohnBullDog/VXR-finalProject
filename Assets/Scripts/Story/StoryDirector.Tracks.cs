@@ -70,12 +70,12 @@ namespace VXR.Story
         }
 
         float _hintIdle;
+        bool _hinting;
 
-        /// <summary>The record the player should play next: the next step of the track they're on (track mode), or null.</summary>
-        public RecordData NextRecord()
+        /// <summary>The next record of track <paramref name="t"/> (the one that moves it on), if it's out in the room; else null.</summary>
+        public RecordData NextRecord(int t)
         {
-            if (trackStory == null || _progress == null || trackStory.tracks.Count == 0) return null;
-            int t = _lastTrack >= 0 ? _lastTrack : Mathf.Clamp(trackStory.startTrack, 0, trackStory.tracks.Count - 1);
+            if (trackStory == null || _progress == null || t < 0 || t >= trackStory.tracks.Count) return null;
             var steps = trackStory.tracks[t].steps;
             if (_progress[t] >= steps.Count) return null;
             var want = steps[_progress[t]].record;
@@ -85,32 +85,40 @@ namespace VXR.Story
             return null;
         }
 
-        // after fireflyHintSeconds of waiting without a record played, fireflies gather around the next one;
-        // they scatter when it's picked up or anything goes on the turntable, and the wait starts over
+        static bool Held(RecordData r)
+        {
+            var g = r != null ? r.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() : null;
+            return g != null && g.isSelected;
+        }
+
+        // after fireflyHintSeconds of waiting without a record played, a swarm gathers around the next record of every
+        // track (each track's swarm has its own slight tint). A swarm scatters while its record is held; all scatter
+        // when a record goes on the turntable, and the wait starts over. Picking up any record restarts the wait.
         void UpdateFireflyHint()
         {
-            if (fireflies == null) return;
+            if (fireflies == null || fireflies.Length == 0) return;
             if (_state != State.WaitingForRecord || !GameSettings.FireflyHints)   // off in the Settings Menu by default
             {
                 _hintIdle = 0f;
-                if (fireflies.IsShowing) fireflies.Hide();
+                if (_hinting) { _hinting = false; foreach (var f in fireflies) if (f != null) f.Hide(); }
                 return;
             }
-            var next = NextRecord();
-            var grab = next != null ? next.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() : null;
-            if (next == null || (grab != null && grab.isSelected))
+            if (!_hinting)
             {
-                _hintIdle = 0f;
-                if (fireflies.IsShowing) fireflies.Hide();
-                return;
+                if (_records.Any(Held)) { _hintIdle = 0f; return; }                // busy with a record
+                if (computer != null && computer.IsPlaying) return;                 // the prompt is still playing
+                _hintIdle += Time.deltaTime;
+                if (_hintIdle < fireflyHintSeconds) return;
+                _hinting = true;
+                Debug.Log($"[Story] no record for {fireflyHintSeconds:0} s: fireflies gather at the next record of each track", this);
             }
-            if (fireflies.IsShowing) { if (fireflies.Target != next.transform) fireflies.Show(next.transform); return; }
-            if (computer != null && computer.IsPlaying) return;   // the prompt is still playing: the wait starts after it
-            _hintIdle += Time.deltaTime;
-            if (_hintIdle >= fireflyHintSeconds)
+            for (int t = 0; t < fireflies.Length; t++)
             {
-                Debug.Log($"[Story] no record for {fireflyHintSeconds:0} s: fireflies gather at {next.name}", next);
-                fireflies.Show(next.transform);
+                var swarm = fireflies[t];
+                if (swarm == null) continue;
+                var next = NextRecord(t);
+                if (next == null || Held(next)) { if (swarm.IsShowing) swarm.Hide(); }
+                else if (!swarm.IsShowing || swarm.Target != next.transform) swarm.Show(next.transform);
             }
         }
 

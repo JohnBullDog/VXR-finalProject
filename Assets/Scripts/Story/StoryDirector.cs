@@ -34,8 +34,9 @@ namespace VXR.Story
         [Tooltip("Lights-out event (blinks, flickers). Empty = the scene's one, if any.")]
         public LightsOut lightsOut;
         public ScreenFader fader;
-        [Tooltip("Fireflies that gather around the next record when the player hasn't played one for a while (track mode). Empty = no hint.")]
-        public FireflyHint fireflies;
+        [Tooltip("One firefly swarm per track (same order as the Track Story's tracks): when the player hasn't played a record " +
+                 "for a while, each gathers around its track's next record. Empty = no hint.")]
+        public FireflyHint[] fireflies;
         [Tooltip("Seconds without a record played (while the story waits for one) before the fireflies come.")]
         public float fireflyHintSeconds = 90f;
         [Tooltip("Restart / Continue menu shown on black after a game over or an ending. Empty = a default one is made at runtime.")]
