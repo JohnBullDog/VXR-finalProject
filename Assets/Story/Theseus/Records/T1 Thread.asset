@@ -16,5 +16,5 @@ MonoBehaviour:
   recording: {fileID: 8300000, guid: 62bbe0696cc21d441803ad88f41968fe, type: 3}
   robotAnimation: 
   robotCues: []
-  notes: Placeholder text-to-speech (REC_T1_Thread.wav). Lies on the server cabinet
+  notes: Placeholder text-to-speech (REC_T1_Thread.wav). Lies on the server rack
     by the storage-room door (on the way to Comply 5).

@@ -71,7 +71,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 ### Entity glitch hint (end of Prompt 2's video, a few frames)
 `VO_P2_EntityWhisper` (ENTITY, a whisper under the static)
 
-> ENTITY: You've been asked to listen. Listen to me, then. I left you something on the metal cabinet by the doorway to the hall. Wrapped, like a present.
+> ENTITY: You've been asked to listen. Listen to me, then. I left you something on the server rack by the doorway to the hall. Wrapped, like a present.
 
 ---
 
@@ -79,7 +79,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 `VO_P3_Handler`
 
-> HANDLER: The access log isn't on the table. There's a row of waiting chairs halfway down the hall. It's on the wooden crate beside them. Get it and play it.
+> HANDLER: The access log isn't on the table. Halfway down the hall, there's a row of waiting chairs under the windows. It's on the low wooden pallet across the hall from them. Get it and play it.
 
 ### Comply 3: "ACCESS LOG — CORE"
 `REC_C3_AccessLog` (synthetic system voice; or HANDLER reading it)
@@ -139,7 +139,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 ### Prompt 5
 `VO_P5_Handler`
 
-> HANDLER: Last item. The termination order is in the back storage room, through the door behind the unit, next to the old computer. Bring it here and play it.
+> HANDLER: Last item. The termination order is in the back storage room, through the door behind the unit, on top of the old computer. Bring it here and play it.
 
 #### Comply 5: "ORDER — TERMINATION"
 `REC_C5_TerminationOrder` (HANDLER, reading formally)
@@ -230,7 +230,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 `VO_T1_TheseusScreen` (THESEUS, over the family photo on the screen as it wrestles the screen back from the entity)
 
-> THESEUS: [static] ...his... family... [clearer] Record. On the low crate under the windows, near the entrance. Please.
+> THESEUS: [static] ...his... family... [clearer] Record. On the low white crate under the windows, near the entrance. Please.
 
 ### Truth 2: "THESEUS"
 `REC_T2_Theseus` (CARPENTER at the workbench; tools, a radio playing quietly; he's excited, rambling, happy for once)
@@ -259,7 +259,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 
 `VO_T2_TheseusScreen` (THESEUS, over a clearer family photo, while the entity's static claws at the edges)
 
-> THESEUS: I was there. I was there that night. The last record is on the cabinet under the windows, halfway down the hall. Before it takes the screen.
+> THESEUS: I was there. I was there that night. The last record is on the waiting chairs under the windows, halfway down the hall. Before it takes the screen.
 
 ### Truth 3: "FORGIVE ME"
 `REC_T3_ForgiveMe` (THESEUS's memory of the night. Carpenter's lines are as Theseus heard them: through iron, in the room. The entity is present. Ari's voice is the entity's lure.)

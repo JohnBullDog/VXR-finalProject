@@ -61,11 +61,11 @@ X = lambda name, *a: ("sfx", name) + a
 
 # ------------------------------------------------------------------ the lines (from docs/voice-script.md)
 # Locations are the ones the scene builder uses (Assets/Editor/Story/TheseusStoryBuilder.cs).
-LOC_E1 = "on the metal cabinet by the doorway to the hall"
+LOC_E1 = "on the server rack by the doorway to the hall"
 LOC_E2 = "in the rubble by the door you came in"
 LOC_E3 = "on top of the tall server rack by the windows"
-LOC_T2 = "on the low crate under the windows, near the entrance"
-LOC_T3 = "on the cabinet under the windows, halfway down the hall"
+LOC_T2 = "on the low white crate under the windows, near the entrance"
+LOC_T3 = "on the waiting chairs under the windows, halfway down the hall"
 
 FILES = {
     # ---------------- screen voice-overs (muxed into the prompt videos)
@@ -77,9 +77,9 @@ FILES = {
                  ("HANDLER", "The intake log is on the table. Play it.")],
     "VO_P2": [("HANDLER", "Noted. Next, the recovery team's recording. Also on the table."), P(2.5),
               X("static", 0.4), ("WHISPER", "You've been asked to listen. Listen to me, then. I left you something " + LOC_E1 + ". Wrapped, like a present."), X("static", 0.3)],
-    "VO_P3": [("HANDLER", "The access log isn't on the table. There's a row of waiting chairs halfway down the hall. It's on the wooden crate beside them. Get it and play it.")],
+    "VO_P3": [("HANDLER", "The access log isn't on the table. Halfway down the hall, there's a row of waiting chairs under the windows. It's on the low wooden pallet across the hall from them. Get it and play it.")],
     "VO_P4": [("HANDLER", "Carpenter's dictation. The recorder is on the table. Play it.")],
-    "VO_P5": [("HANDLER", "Last item. The termination order is in the back storage room, through the door behind the unit, next to the old computer. "
+    "VO_P5": [("HANDLER", "Last item. The termination order is in the back storage room, through the door behind the unit, on top of the old computer. "
                           "Bring it here and play it.")],
     "VO_ES1": [X("static", 0.5), ("WHISPER", "In the rubble, by the door you came in. Go on. It's only the truth."), X("static", 0.4)],
     "VO_ES2": [X("static", 0.5), ("WHISPER", "High up, on the rack by the windows. One more, and you'll know what the iron is for."), X("static", 0.6),

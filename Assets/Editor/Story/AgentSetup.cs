@@ -11,10 +11,10 @@ namespace VXR.EditorTools.Story
 {
     /// <summary>
     /// VXR > Story > Set Up Agent And Lights Out: puts the AAD agent (Assets/Characters/Agent, the SWAT operator
-    /// with his rifle) into the scene for the Silenced ending, and adds the Lights Out event he uses.
+    /// with a pistol) into the scene for the Silenced ending, and adds the Lights Out event he uses.
     ///  - imports: humanoid model + Mixamo clips (Rifle Walk To Stop with root motion, Shooting Gun in place),
     ///    URP materials from the textures (the goggles glow), the Animator Controller (Ready / Walk / Shoot);
-    ///  - the agent: rifle moved into his right hand, voice on his head, footsteps/shot source, muzzle flash; starts hidden;
+    ///  - the agent: a pistol in his right hand (the model's rifle is removed), voice on his head, footsteps/shot source, muzzle flash; starts hidden;
     ///  - where he appears: the doorway behind the unit, then a walk up to the table on whichever side is clear
     ///    (found with physics checks around the bench seat), stopping beside the player;
     ///  - Lights Out in the scene, the Story Director's Agent + Lights Out fields, and "Agent Silences" on the
@@ -170,6 +170,8 @@ namespace VXR.EditorTools.Story
             agent.gunshot = Clip("SFX_Gunshot");
 
             log.AppendLine(Measure(agent, rifle));
+            log.AppendLine(BuildPistol(agent, mats));
+            Undo.DestroyObjectImmediate(rifle.gameObject);   // the downloaded rifle didn't match his pistol shot
 
             // ---- where he appears
             var points = new GameObject(PointsName).transform;
@@ -278,6 +280,9 @@ namespace VXR.EditorTools.Story
             Pbr(mats["Body"] = Mat("Body"), "Body", Color.black);
             Pbr(mats["HeadGear"] = Mat("HeadGear"), "HeadGear", Color.white * 2.5f);   // the night-vision goggles glow green in the dark
             Pbr(mats["Rifle"] = Mat("Rifle"), "Rifle", Color.white * 1.2f);
+            var pistol = mats["Pistol"] = Mat("Pistol");
+            pistol.SetColor("_BaseColor", new Color(0.05f, 0.05f, 0.055f)); pistol.SetFloat("_Metallic", 0.7f); pistol.SetFloat("_Smoothness", 0.45f);
+            EditorUtility.SetDirty(pistol);
             var lash = mats["Eyelashes"] = Mat("Eyelashes");
             lash.SetColor("_BaseColor", new Color(0.02f, 0.015f, 0.012f)); lash.SetFloat("_Smoothness", 0.1f);
             EditorUtility.SetDirty(lash);
@@ -426,17 +431,152 @@ namespace VXR.EditorTools.Story
             var lh = anim.GetBoneTransform(HumanBodyBones.LeftHand);
             agent.foregripDistance = Mathf.Clamp(Vector3.Dot(lh.position - hand.position, axis), 0.15f, 0.45f);
 
-            var flashGo = new GameObject("Muzzle Flash");
-            flashGo.transform.position = muzzle + axis * 0.05f;
-            flashGo.transform.SetParent(rifle, true);
-            var fl = flashGo.AddComponent<Light>();
-            fl.type = LightType.Point; fl.color = new Color(1f, 0.78f, 0.45f); fl.intensity = 8f; fl.range = 7f;
-            fl.shadows = LightShadows.None; fl.lightmapBakeType = LightmapBakeType.Realtime; fl.enabled = false;
-            agent.muzzleFlash = fl;
-
             float len = pts.Max(p => Vector3.Dot(p - c, axis)) - pts.Min(p => Vector3.Dot(p - c, axis));
             return $"walk: {agent.walkSeconds:F2} s, carries him {agent.walkDistance:F2} m; rifle {len:F2} m long, " +
                    $"barrel {axis:F2} (level {Vector3.Dot(axis, Vector3.up):F2}), support hand {agent.foregripDistance:F2} m up the barrel";
+        }
+
+        // ------------------------------------------------------------------ the pistol
+
+        /// <summary>
+        /// A compact service pistol built from boxes, in the right hand where the rifle's pistol grip was (same barrel
+        /// direction and up, measured by <see cref="Measure"/>), with the muzzle flash (light + additive sprites).
+        /// </summary>
+        static string BuildPistol(StoryAgent agent, Dictionary<string, Material> mats)
+        {
+            var anim = agent.animator;
+            var hand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            Vector3 fwd = hand.TransformDirection(agent.barrelInHand).normalized;
+            Vector3 up = Vector3.ProjectOnPlane(hand.TransformDirection(agent.upInHand), fwd).normalized;
+            Vector3 right = Vector3.Cross(up, fwd);
+            // the grip goes where his curled fingers are (the rifle's pistol grip in the model's pose)
+            var fingers = new[] { HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexIntermediate, HumanBodyBones.RightMiddleProximal,
+                                  HumanBodyBones.RightMiddleIntermediate, HumanBodyBones.RightRingProximal, HumanBodyBones.RightRingIntermediate,
+                                  HumanBodyBones.RightLittleProximal, HumanBodyBones.RightLittleIntermediate }
+                          .Select(b => anim.GetBoneTransform(b)).Where(t => t != null).Select(t => t.position).ToList();
+            Vector3 gripAt = fingers.Count > 0 ? fingers.Aggregate(Vector3.zero, (x, y) => x + y) / fingers.Count : hand.position + fwd * 0.06f;
+            Vector3 gripLocal = new Vector3(0, -0.07f, -0.022f);   // the Grip part's centre (below)
+            Vector3 top = gripAt - up * gripLocal.y - fwd * gripLocal.z + up * PistolAbovePalm + fwd * PistolForward;
+
+            var pistol = new GameObject("Pistol").transform;
+            pistol.SetPositionAndRotation(top, Quaternion.LookRotation(fwd, up));
+            pistol.SetParent(hand, true);
+            var metal = mats["Pistol"];
+            void Part(string n, Vector3 c, Vector3 size, float tiltX = 0f, PrimitiveType type = PrimitiveType.Cube)
+            {
+                var go = GameObject.CreatePrimitive(type);
+                go.name = n;
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(pistol, false);
+                go.transform.localPosition = c;
+                go.transform.localRotation = Quaternion.Euler(tiltX, 0, 0);
+                go.transform.localScale = size;
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = metal; r.shadowCastingMode = ShadowCastingMode.On;
+                r.lightProbeUsage = LightProbeUsage.BlendProbes;
+                r.renderingLayerMask |= 1u << 5;
+            }
+            // local: z = barrel, y = up; origin on the bore line above the grip
+            Part("Slide", new Vector3(0, 0.004f, 0.045f), new Vector3(0.028f, 0.032f, 0.19f));
+            Part("Frame", new Vector3(0, -0.02f, 0.06f), new Vector3(0.025f, 0.018f, 0.14f));
+            Part("Grip", gripLocal, new Vector3(0.027f, 0.11f, 0.046f), -16f);
+            Part("Trigger Guard", new Vector3(0, -0.047f, 0.035f), new Vector3(0.008f, 0.006f, 0.05f));
+            Part("Trigger Guard Front", new Vector3(0, -0.037f, 0.058f), new Vector3(0.008f, 0.022f, 0.006f));
+            Part("Trigger", new Vector3(0, -0.034f, 0.028f), new Vector3(0.005f, 0.018f, 0.005f), 12f);
+            Part("Front Sight", new Vector3(0, 0.023f, 0.13f), new Vector3(0.004f, 0.007f, 0.006f));
+            Part("Rear Sight", new Vector3(0, 0.023f, -0.04f), new Vector3(0.022f, 0.007f, 0.006f));
+            Part("Barrel", new Vector3(0, 0.004f, 0.142f), new Vector3(0.012f, 0.006f, 0.012f), 90f, PrimitiveType.Cylinder);
+
+            // muzzle flash: a light and three crossed additive sprites (one facing ahead, two along the barrel)
+            var flash = new GameObject("Muzzle Flash").transform;
+            flash.SetParent(pistol, false);
+            flash.localPosition = new Vector3(0, 0.004f, 0.15f);
+            var fl = flash.gameObject.AddComponent<Light>();
+            fl.type = LightType.Point; fl.color = new Color(1f, 0.75f, 0.4f); fl.intensity = 14f; fl.range = 8f;
+            fl.shadows = LightShadows.None; fl.lightmapBakeType = LightmapBakeType.Realtime; fl.enabled = false;
+            agent.muzzleFlash = fl;
+            var vis = new GameObject("Muzzle Flash Sprites").transform;
+            vis.SetParent(flash, false);
+            var fmat = MuzzleFlashMaterial();
+            void Sprite(string n, Vector3 pos, Quaternion rot, Vector3 size)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = n;
+                Object.DestroyImmediate(q.GetComponent<Collider>());
+                q.transform.SetParent(vis, false);
+                q.transform.localPosition = pos; q.transform.localRotation = rot; q.transform.localScale = size;
+                var r = q.GetComponent<MeshRenderer>();
+                r.sharedMaterial = fmat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+                r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+            Sprite("Front", new Vector3(0, 0, 0.03f), Quaternion.identity, new Vector3(0.34f, 0.34f, 1f));
+            Sprite("Side A", new Vector3(0, 0, 0.12f), Quaternion.Euler(0, 90, 0), new Vector3(0.3f, 0.13f, 1f));
+            Sprite("Side B", new Vector3(0, 0, 0.12f), Quaternion.Euler(0, 90, 90), new Vector3(0.3f, 0.13f, 1f));
+            vis.gameObject.SetActive(false);
+            agent.muzzleFlashVisual = vis.gameObject;
+            agent.gun = pistol;
+            EditorUtility.SetDirty(agent);
+            return $"pistol built in the right hand (barrel {fwd:F2}, grip {Vector3.Distance(gripAt, hand.position):F2} m from the wrist, {fingers.Count} finger bones), muzzle flash light + sprites";
+        }
+
+        // tuned from the preview shots (VXR > Story > Agent Preview Shots)
+        const float PistolAbovePalm = 0f, PistolForward = 0f;
+
+        // bump to regenerate the flash texture
+        const string FlashTexVersion = "2";
+        static bool TexVersion(string texPath)
+        {
+            var ti = AssetImporter.GetAtPath(texPath);
+            return ti == null || ti.userData != FlashTexVersion;
+        }
+
+        static Material MuzzleFlashMaterial()
+        {
+            string texPath = $"{Root}/Textures/Agent_MuzzleFlash.png";
+            if (!System.IO.File.Exists(texPath) || AssetDatabase.LoadAssetAtPath<Texture2D>(texPath) == null || TexVersion(texPath))
+            {
+                const int n = 128;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                var rnd = new System.Random(7);
+                var spikes = Enumerable.Range(0, 7).Select(_ => (a: (float)(rnd.NextDouble() * Mathf.PI * 2), w: 0.08f + (float)rnd.NextDouble() * 0.1f, l: 0.6f + (float)rnd.NextDouble() * 0.4f)).ToArray();
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = (x + 0.5f) / n * 2 - 1, dy = (y + 0.5f) / n * 2 - 1, r = Mathf.Sqrt(dx * dx + dy * dy), a = Mathf.Atan2(dy, dx);
+                        float core = Mathf.Exp(-r * r / 0.06f), glow = Mathf.Exp(-r * r / 0.25f) * 0.6f, spike = 0;
+                        foreach (var sp in spikes)
+                        {
+                            float d = Mathf.DeltaAngle(a * Mathf.Rad2Deg, sp.a * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                            spike = Mathf.Max(spike, Mathf.Exp(-d * d / (sp.w * sp.w)) * Mathf.Clamp01(1 - r / sp.l));
+                        }
+                        float v = Mathf.Clamp01(core + glow + spike * 0.9f) * Mathf.Clamp01((1 - r) * 3f);
+                        var c = Color.Lerp(new Color(1f, 0.45f, 0.1f), new Color(1f, 0.95f, 0.8f), Mathf.Clamp01(core * 1.5f + spike * 0.3f)) * v;
+                        c.a = v;
+                        tex.SetPixel(x, y, c);
+                    }
+                System.IO.File.WriteAllBytes(texPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(texPath);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(texPath);
+                ti.wrapMode = TextureWrapMode.Clamp; ti.mipmapEnabled = true; ti.alphaIsTransparency = true;
+                ti.userData = FlashTexVersion;
+                ti.SaveAndReimport();
+            }
+            string path = $"{Root}/Agent_MuzzleFlash.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(m, path); }
+            m.shader = Shader.Find("Universal Render Pipeline/Unlit");
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+            m.SetColor("_BaseColor", new Color(3.5f, 3.1f, 2.6f, 1f));
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 2f);   // transparent, additive
+            m.SetFloat("_SrcBlend", (float)BlendMode.One); m.SetFloat("_DstBlend", (float)BlendMode.One);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One); m.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+            m.SetFloat("_ZWrite", 0f); m.SetFloat("_Cull", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         // ------------------------------------------------------------------ where he appears

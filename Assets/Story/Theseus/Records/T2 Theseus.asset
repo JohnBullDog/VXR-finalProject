@@ -16,5 +16,5 @@ MonoBehaviour:
   recording: {fileID: 8300000, guid: 2cfe92452b034564289697804e7767dd, type: 3}
   robotAnimation: 
   robotCues: []
-  notes: Placeholder text-to-speech (REC_T2_Theseus.wav). Lies on the low crate under
-    the windows, near the entrance.
+  notes: Placeholder text-to-speech (REC_T2_Theseus.wav). Lies on the low white crate
+    under the windows, near the entrance.

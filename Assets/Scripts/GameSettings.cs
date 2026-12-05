@@ -41,6 +41,38 @@ namespace VXR
         /// <summary>Fires whenever a setting changes.</summary>
         public static event Action Changed;
 
+        const string SmoothKey = "vxr.settings.smoothMotion";
+        const string VignetteKey = "vxr.settings.comfortVignette";
+
+        /// <summary>
+        /// Off (default): the thumbstick teleports (push forward, aim, release) and snap-turns.
+        /// On: the left thumbstick walks smoothly. Applied to the rig by <see cref="LocomotionSettings"/>.
+        /// </summary>
+        public static bool SmoothMotion
+        {
+            get => PlayerPrefs.GetInt(SmoothKey, 0) == 1;
+            set
+            {
+                if (value == SmoothMotion) return;
+                PlayerPrefs.SetInt(SmoothKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The comfort vignette narrows the view while moving (it helps with motion sickness). On by default.</summary>
+        public static bool ComfortVignette
+        {
+            get => PlayerPrefs.GetInt(VignetteKey, 1) == 1;
+            set
+            {
+                if (value == ComfortVignette) return;
+                PlayerPrefs.SetInt(VignetteKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+        }
+
         /// <summary>Fireflies gather around the next record when the player is stuck. Off by default.</summary>
         public static bool FireflyHints
         {

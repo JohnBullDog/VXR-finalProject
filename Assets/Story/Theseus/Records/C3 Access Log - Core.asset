@@ -16,5 +16,5 @@ MonoBehaviour:
   recording: {fileID: 8300000, guid: 736f0096622ae0445840d0466dcee209, type: 3}
   robotAnimation: 
   robotCues: []
-  notes: Placeholder text-to-speech (REC_C3_AccessLog.wav). Lies on the wooden crate
-    beside the waiting chairs, halfway down the hall.
+  notes: Placeholder text-to-speech (REC_C3_AccessLog.wav). Lies on the low wooden
+    pallet across the hall from the waiting chairs, halfway down the hall.

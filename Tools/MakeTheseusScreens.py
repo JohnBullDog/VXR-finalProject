@@ -179,16 +179,16 @@ def videos():
     make_video("Prompt_C2", vo("VO_P2"), [(req(2, "Play the RECOVERY TEAM's recording.\n\nLocation: the table."), 6.0),
                                            (entity_card("I left you something by the doorway to the hall. Wrapped, like a present.", "everything I say is true"), 9.0),
                                            (terminal("REQUEST 2", "Play the RECOVERY TEAM's recording.\n\nLocation: the table.", ghost=gift_icon()), 0)])
-    make_video("Prompt_C3", vo("VO_P3"), [(req(3, "Play the ACCESS LOG.\n\nLocation: the wooden crate beside the waiting chairs, halfway down the hall."), 0)])
+    make_video("Prompt_C3", vo("VO_P3"), [(req(3, "Play the ACCESS LOG.\n\nLocation: the low wooden pallet across the hall from the waiting chairs, halfway down the hall."), 0)])
     make_video("Prompt_C4", vo("VO_P4"), [(req(4, "Play CARPENTER'S DICTATION.\n\nLocation: the table."), 0)])
     make_video("Prompt_C5", vo("VO_P5"), [(req(5, "Play the TERMINATION ORDER.\n\nLocation: the back storage room, through the door behind the unit, "
-                                                  "next to the old computer."), 0)])
+                                                  "on top of the old computer."), 0)])
     make_video("Prompt_E2", vo("VO_ES1"), [(entity_card("In the rubble, by the door you came in.", "it's only the truth"), 0)])
     make_video("Prompt_E3", vo("VO_ES2"), [(entity_card("High up, on the rack by the windows.", "one more, and you'll know what the iron is for"), 8.0),
                                            (glitch(truth_card(0.0, "...don't... ...thread... follow the..."), 1.0), 3.0),
                                            (entity_card("High up, on the rack by the windows.", "one more"), 0)])
-    make_video("Prompt_T2", vo("VO_TS1"), [(glitch(entity_card(""), 1.0), 1.5), (truth_card(0.3, "RECORD. LOW CRATE UNDER THE WINDOWS, NEAR THE ENTRANCE. PLEASE."), 0)])
-    make_video("Prompt_T3", vo("VO_TS2"), [(truth_card(0.7, "I WAS THERE THAT NIGHT. LAST RECORD: THE CABINET UNDER THE WINDOWS, HALFWAY DOWN THE HALL."), 0)])
+    make_video("Prompt_T2", vo("VO_TS1"), [(glitch(entity_card(""), 1.0), 1.5), (truth_card(0.3, "RECORD. LOW WHITE CRATE UNDER THE WINDOWS, NEAR THE ENTRANCE. PLEASE."), 0)])
+    make_video("Prompt_T3", vo("VO_TS2"), [(truth_card(0.7, "I WAS THERE THAT NIGHT. LAST RECORD: THE WAITING CHAIRS UNDER THE WINDOWS, HALFWAY DOWN THE HALL."), 0)])
 
 
 # ------------------------------------------------------------------ labels

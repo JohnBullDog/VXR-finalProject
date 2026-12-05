@@ -45,6 +45,36 @@ namespace VXR.EditorTools.Story
             EditorApplication.Exit(code);
         }
 
+        /// <summary>Top-down map (Logs/vxr_escape_map.txt) of where the robot fits between its desk and the table: . clear, # blocked, R robot, T table.</summary>
+        public static void MapBatch()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/Hallway.unity");
+            var robot = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
+            var table = GameObject.Find(TableName).transform;
+            float y = robot.transform.position.y;
+            var sb = new System.Text.StringBuilder();
+            var names = new HashSet<string>();
+            for (float z = 26f; z >= 7f; z -= 0.25f)
+            {
+                sb.Append($"{z,6:F2} ");
+                for (float x = -4f; x <= 4f; x += 0.2f)
+                {
+                    var p = new Vector3(x, y, z);
+                    char ch = RampageSetup.Clear(robot, p, 0.25f) ? '.' : '#';
+                    if (!RampageSetup.Clear(robot, p, 0.25f))
+                        foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.37f, p + Vector3.up * 1.75f, 0.25f)) if (!c.transform.IsChildOf(robot.transform)) names.Add($"{c.name} {c.bounds.center:F1} {c.bounds.size:F1}");
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(robot.transform.position.x, robot.transform.position.z)) < 0.15f) ch = 'R';
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(table.position.x, table.position.z)) < 0.15f) ch = 'T';
+                    sb.Append(ch);
+                }
+                sb.AppendLine();
+            }
+            sb.AppendLine("x from -4 to 4 step 0.2");
+            foreach (var n in names.OrderBy(n => n)) sb.AppendLine(n);
+            System.IO.File.WriteAllText("Logs/vxr_escape_map.txt", sb.ToString());
+            EditorApplication.Exit(0);
+        }
+
         public static string Run()
         {
             var log = new System.Text.StringBuilder();
@@ -84,14 +114,16 @@ namespace VXR.EditorTools.Story
                 (-HallDir, Extent(tb, HallDir) * 2f + 0.25f),
             };
             Vector3 slide = default, pushSpot = default; List<Vector3> walk = null;
-            foreach (var (dir, dist) in tries)
+            // full shove first, then shorter ones (a rack or wall a bit further along stops it early)
+            foreach (var (dir, dist) in tries.SelectMany(t => new[] { 1f, 0.9f, 0.8f, 0.7f, 0.62f }.Select(f => (t.dir, t.dist * f))))
             {
+                if (walk != null) break;
                 var b = tb; b.center += dir * dist;
-                if (!BoxClear(b, floorY, tableCols, robot)) { log.AppendLine($"  slide {Name(dir)}: something's in the way"); continue; }
+                if (!BoxClear(b, floorY, tableCols, robot, out var hit)) { log.AppendLine($"  slide {Name(dir)}: in the way: {hit}"); continue; }
                 var spot = new Vector3(tb.center.x, floorY, tb.center.z) - dir * (Extent(tb, dir) + 0.45f);
                 if (!RampageSetup.Clear(robot, spot)) { log.AppendLine($"  slide {Name(dir)}: no room to shove from"); continue; }
                 var p = RampageSetup.FindPath(robot, robot.transform.position, spot, playerAt, 150);
-                if (p == null) { log.AppendLine($"  slide {Name(dir)}: no clear walk to it"); continue; }
+                if (p == null) { log.AppendLine($"  slide {Name(dir)}: no clear walk to it ({RampageSetup.LastFail})"); continue; }
                 slide = dir * dist; pushSpot = spot; walk = p;
                 log.AppendLine($"  slide {Name(dir)} {dist:F2} m: walk {RampageSetup.Length(p):F1} m");
                 break;
@@ -172,17 +204,21 @@ namespace VXR.EditorTools.Story
         static string Name(Vector3 d) => Mathf.Abs(d.x) > Mathf.Abs(d.z) ? (d.x > 0 ? "+x" : "-x") : (d.z > 0 ? "+z" : "-z");
 
         /// <summary>Nothing (but the table itself, the floor, the robot, loose props and the player) where the table would go.</summary>
-        static bool BoxClear(Bounds b, float floorY, Collider[] own, StoryRobot robot)
+        static bool BoxClear(Bounds b, float floorY, Collider[] own, StoryRobot robot, out string hit)
         {
+            hit = null;
             float bottom = Mathf.Max(b.min.y, floorY) + 0.06f;   // clear of the floor
             var c = new Vector3(b.center.x, (bottom + b.max.y) / 2f, b.center.z);
             var half = new Vector3(b.extents.x * 0.95f, Mathf.Max(0.05f, (b.max.y - bottom) / 2f), b.extents.z * 0.95f);
             foreach (var h in Physics.OverlapBox(c, half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (own.Contains(h) || h.transform.IsChildOf(robot.transform) || h.attachedRigidbody != null || h is CharacterController) continue;
+                if (h.bounds.max.y < floorY + 0.45f) continue;   // planks and clutter on the floor: it rides over / pushes through
+                hit = $"{h.name} ({h.bounds.center:F2}, size {h.bounds.size:F2})";
                 return false;
             }
             // and floor under it
+            hit = "no floor";
             return Physics.Raycast(new Vector3(c.x, floorY + 0.3f, c.z), Vector3.down, 0.6f, ~0, QueryTriggerInteraction.Ignore);
         }
     }

@@ -178,7 +178,7 @@ namespace VXR.EditorTools
                                && b.size.x * b.size.z > 4f;
                 if (isFloor && teleportType != null)
                 {
-                    go.AddComponent(teleportType);
+                    TeleportFix.SetLayer(go.AddComponent(teleportType));
                     floors++;
                 }
             }

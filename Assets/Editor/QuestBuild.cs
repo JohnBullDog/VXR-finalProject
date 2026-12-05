@@ -37,7 +37,7 @@ namespace VXR.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(ApkPath));
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/Scenes/Hallway.unity" },
+                scenes = new[] { "Assets/Scenes/Cell.unity", "Assets/Scenes/Hallway.unity" },   // the game starts in the cell
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
                 options = run ? BuildOptions.AutoRunPlayer : BuildOptions.None,

@@ -40,8 +40,8 @@ namespace VXR.EditorTools
         {
             var menu = Object.FindFirstObjectByType<SettingsMenu>(FindObjectsInactive.Include);
             bool made = menu == null;
-            if (!made && menu.transform.Find("Settings Canvas/Panel/Firefly Hints Note") == null)
-            {   // an older menu without the note under the firefly switch: build it fresh
+            if (!made && menu.transform.Find("Settings Canvas/Panel/Movement Button") == null)
+            {   // an older menu without the movement / vignette switches: build it fresh
                 Undo.DestroyObjectImmediate(menu.gameObject);
                 menu = null; made = true;
             }

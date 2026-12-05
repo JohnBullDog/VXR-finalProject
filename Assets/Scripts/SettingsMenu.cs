@@ -23,6 +23,12 @@ namespace VXR
         [Tooltip("Turns the firefly hint on / off (its label shows the current state).")]
         public Button fireflyButton;
         public TMP_Text fireflyLabel;
+        [Tooltip("Switches between teleport and smooth movement (its label shows the current one).")]
+        public Button movementButton;
+        public TMP_Text movementLabel;
+        [Tooltip("Turns the comfort vignette (narrows the view while moving) on / off.")]
+        public Button vignetteButton;
+        public TMP_Text vignetteLabel;
         [Tooltip("Volume sliders (0..1; the middle is normal volume, right of it louder).")]
         public Slider effectsSlider, voicesSlider, musicSlider;
         public Button closeButton;
@@ -72,6 +78,8 @@ namespace VXR
             if (_wired) return;
             _wired = true;
             if (fireflyButton != null) fireflyButton.onClick.AddListener(() => { GameSettings.FireflyHints = !GameSettings.FireflyHints; Refresh(); });
+            if (movementButton != null) movementButton.onClick.AddListener(() => { GameSettings.SmoothMotion = !GameSettings.SmoothMotion; Refresh(); });
+            if (vignetteButton != null) vignetteButton.onClick.AddListener(() => { GameSettings.ComfortVignette = !GameSettings.ComfortVignette; Refresh(); });
             if (closeButton != null) closeButton.onClick.AddListener(Close);
             WireSlider(effectsSlider, SoundKind.Effects);
             WireSlider(voicesSlider, SoundKind.Voices);
@@ -88,6 +96,8 @@ namespace VXR
         void Refresh()
         {
             if (fireflyLabel != null) fireflyLabel.text = "Firefly hints: " + (GameSettings.FireflyHints ? "ON" : "OFF");
+            if (movementLabel != null) movementLabel.text = "Movement: " + (GameSettings.SmoothMotion ? "SMOOTH" : "TELEPORT");
+            if (vignetteLabel != null) vignetteLabel.text = "Comfort vignette: " + (GameSettings.ComfortVignette ? "ON" : "OFF");
             if (effectsSlider != null) effectsSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Effects));
             if (voicesSlider != null) voicesSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Voices));
             if (musicSlider != null) musicSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Music));
@@ -201,7 +211,7 @@ namespace VXR
 
         // ---------------------------------------------------------------- default look (used by the setup menu)
 
-        /// <summary>Builds the default menu: a dark panel with a title, the firefly toggle and Close. Starts closed.</summary>
+        /// <summary>Builds the default menu: a dark panel with a title, volume sliders, movement / vignette / firefly switches and Resume. Starts closed.</summary>
         public static SettingsMenu CreateDefault()
         {
             var root = new GameObject("Settings Menu");
@@ -213,15 +223,15 @@ namespace VXR
             canvas.renderMode = RenderMode.WorldSpace;
             cgo.AddComponent<TrackedDeviceGraphicRaycaster>();
             var rt = (RectTransform)cgo.transform;
-            rt.sizeDelta = new Vector2(760, 840);
-            rt.localScale = Vector3.one * 0.001f;   // 0.76 m x 0.84 m
+            rt.sizeDelta = new Vector2(760, 1060);
+            rt.localScale = Vector3.one * 0.001f;   // 0.76 m x 1.06 m
 
             var panel = Child(rt, "Panel");
             Stretch(panel);
             panel.gameObject.AddComponent<Image>().color = new Color(0.04f, 0.05f, 0.05f, 0.92f);
 
             var title = Child(panel, "Title");
-            title.anchorMin = new Vector2(0, 0.87f); title.anchorMax = new Vector2(1, 0.98f);
+            title.anchorMin = new Vector2(0, 0.895f); title.anchorMax = new Vector2(1, 0.985f);
             title.offsetMin = title.offsetMax = Vector2.zero;
             var tt = title.gameObject.AddComponent<TextMeshProUGUI>();
             tt.text = "PAUSED";
@@ -230,14 +240,18 @@ namespace VXR
             tt.color = new Color(0.88f, 0.92f, 0.88f);
 
             menu.canvas = canvas;
-            menu.effectsSlider = MakeSlider(panel, "Sound Effects", 0.73f);
-            menu.voicesSlider = MakeSlider(panel, "Voices", 0.63f);
-            menu.musicSlider = MakeSlider(panel, "Music", 0.53f);
-            menu.fireflyButton = MakeButton(panel, "Firefly Hints", new Vector2(0.08f, 0.33f), new Vector2(0.92f, 0.45f), out menu.fireflyLabel);
+            menu.effectsSlider = MakeSlider(panel, "Sound Effects", 0.80f, 0.08f);
+            menu.voicesSlider = MakeSlider(panel, "Voices", 0.72f, 0.08f);
+            menu.musicSlider = MakeSlider(panel, "Music", 0.64f, 0.08f);
+            menu.movementButton = MakeButton(panel, "Movement", new Vector2(0.08f, 0.535f), new Vector2(0.92f, 0.62f), out menu.movementLabel);
+            menu.movementLabel.text = "Movement: TELEPORT";
+            menu.vignetteButton = MakeButton(panel, "Comfort Vignette", new Vector2(0.08f, 0.435f), new Vector2(0.92f, 0.52f), out menu.vignetteLabel);
+            menu.vignetteLabel.text = "Comfort vignette: ON";
+            menu.fireflyButton = MakeButton(panel, "Firefly Hints", new Vector2(0.08f, 0.32f), new Vector2(0.92f, 0.405f), out menu.fireflyLabel);
             menu.fireflyLabel.text = "Firefly hints: OFF";
             // under the switch: what it's for
             var note = Child(panel, "Firefly Hints Note");
-            note.anchorMin = new Vector2(0.08f, 0.21f); note.anchorMax = new Vector2(0.92f, 0.32f);
+            note.anchorMin = new Vector2(0.08f, 0.2f); note.anchorMax = new Vector2(0.92f, 0.31f);
             note.offsetMin = note.offsetMax = Vector2.zero;
             var nt = note.gameObject.AddComponent<TextMeshProUGUI>();
             nt.text = "Recommended only if you're stuck. Fireflies gather at the next record of each story path " +
@@ -247,7 +261,7 @@ namespace VXR
             nt.alignment = TextAlignmentOptions.Top;
             nt.textWrappingMode = TextWrappingModes.Normal;
             nt.color = new Color(0.62f, 0.66f, 0.62f);
-            menu.closeButton = MakeButton(panel, "Resume", new Vector2(0.3f, 0.05f), new Vector2(0.7f, 0.17f), out _);
+            menu.closeButton = MakeButton(panel, "Resume", new Vector2(0.3f, 0.04f), new Vector2(0.7f, 0.13f), out _);
 
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;   // UI
             cgo.SetActive(false);
@@ -278,11 +292,11 @@ namespace VXR
             return b;
         }
 
-        // a labelled 0..1 slider row; yMin is the row's bottom (0..1 of the panel), rows are 0.1 tall
-        static Slider MakeSlider(Transform parent, string label, float yMin)
+        // a labelled 0..1 slider row; yMin is the row's bottom and height its height (0..1 of the panel)
+        static Slider MakeSlider(Transform parent, string label, float yMin, float height = 0.1f)
         {
             var row = Child(parent, label + " Row");
-            row.anchorMin = new Vector2(0.08f, yMin); row.anchorMax = new Vector2(0.92f, yMin + 0.1f);
+            row.anchorMin = new Vector2(0.08f, yMin); row.anchorMax = new Vector2(0.92f, yMin + height);
             row.offsetMin = row.offsetMax = Vector2.zero;
 
             var lt = Child(row, "Label");

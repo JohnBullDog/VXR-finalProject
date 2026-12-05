@@ -16,5 +16,5 @@ MonoBehaviour:
   recording: {fileID: 8300000, guid: a2fa230e9bd6f164f9e379b6ea4c1e6f, type: 3}
   robotAnimation: 
   robotCues: []
-  notes: Placeholder text-to-speech (REC_E1_AGiftForTheFamily.wav). Lies on the metal
-    cabinet by the doorway to the hall (on the way to Comply 3).
+  notes: Placeholder text-to-speech (REC_E1_AGiftForTheFamily.wav). Lies on the server
+    rack by the doorway to the hall (on the way to Comply 3).

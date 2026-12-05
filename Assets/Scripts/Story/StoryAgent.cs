@@ -9,7 +9,7 @@ namespace VXR.Story
     /// (the doorway behind the unit, then closer), then he walks up to the table, has a word with the handler and
     /// shoots. The screen cuts to black on the shot.
     ///
-    /// Built by VXR > Story > Set Up Agent And Lights Out (model, animations, rifle, spawn points, timings).
+    /// Built by VXR > Story > Set Up Agent And Lights Out (model, animations, pistol, spawn points, timings).
     /// The Story Director runs <see cref="Silence"/> for a track ending with "Agent Silences" ticked.
     /// Uses <see cref="LightsOut"/> for the blinks (without one he just appears).
     /// </summary>
@@ -45,25 +45,31 @@ namespace VXR.Story
         public float walkSeconds = 3.5f;
         [Tooltip("How far the walk-to-stop clip carries him (metres; used to place Walk From).")]
         public float walkDistance = 2f;
-        [Tooltip("Optional Animator trigger for the shot. Empty = he stays in his stance and raises the rifle with IK.")]
+        [Tooltip("Optional Animator trigger for the shot. Empty = he stays in his stance and raises the pistol with IK.")]
         public string shootAnimTrigger = "";
-        [Tooltip("Seconds to bring the rifle up to aim at the player (IK).")]
+        [Tooltip("Seconds to bring the pistol up to aim at the player (IK).")]
         public float raiseSeconds = 0.55f;
         [Tooltip("Held on aim before the shot.")]
         public float aimHoldSeconds = 0.35f;
         [Tooltip("Aim point below the player's eyes (metres).")]
         public float aimBelowEyes = 0.08f;
 
-        [Header("Rifle in the hand (measured by the setup)")]
+        [Header("Pistol in the hand (set by the setup)")]
         [Tooltip("The barrel's direction, in the right hand's space.")]
         public Vector3 barrelInHand = Vector3.forward;
-        [Tooltip("The rifle's up (sights), in the right hand's space.")]
+        [Tooltip("The pistol's up (sights), in the right hand's space.")]
         public Vector3 upInHand = Vector3.up;
-        [Tooltip("Where the support hand holds the rifle, along the barrel from the grip (metres).")]
+        [Tooltip("Unused since the pistol (the old rifle's foregrip).")]
         public float foregripDistance = 0.3f;
+        [Tooltip("How far in front of his chest the pistol is held on aim (metres, arms out).")]
+        public float pistolReach = 0.5f;
+        [Tooltip("Optional: aim here instead of at the main camera (editor previews).")]
+        public Transform aimTarget;
+        [Tooltip("The pistol (its z = barrel, y = up). Used to correct the aim: humanoid IK turns the hand in the avatar's own frame, not the bone's.")]
+        public Transform gun;
         [Tooltip("Seconds to turn to the player after the walk.")]
         public float turnSeconds = 0.6f;
-        [Tooltip("How much his upper body follows his eyes onto the player (aims the rifle down at a seated player).")]
+        [Tooltip("How much his upper body follows his eyes onto the player (aims the pistol down at a seated player).")]
         [Range(0, 1)] public float lookBodyWeight = 0.45f;
 
         [Header("Voice and sound")]
@@ -82,7 +88,10 @@ namespace VXR.Story
 
         [Header("The shot")]
         public Light muzzleFlash;
-        public float flashSeconds = 0.05f;
+        [Tooltip("The flash itself (bright sprites at the muzzle), shown with the light.")]
+        public GameObject muzzleFlashVisual;
+        [Tooltip("How long the flash shows before the cut to black (long enough to see it: ~6 frames at 72 Hz).")]
+        public float flashSeconds = 0.09f;
         [Tooltip("Cut to black on the shot (otherwise the ending's normal fade).")]
         public bool cutToBlack = true;
 
@@ -90,6 +99,10 @@ namespace VXR.Story
         float _look;   // look-at IK weight
         float _aim;    // rifle-up IK weight
         float _kick;   // recoil, 1 -> 0
+        Quaternion _aimRot;              // where the barrel should point this frame (set in the IK pass)
+        Quaternion _goalFromAim;         // IK goal = aim rotation * this (learned: the avatar's hand frame vs. the gun)
+        bool _goalKnown, _goalMeasured;
+        Quaternion _animGoal;            // the animation's own right-hand goal (IK pass, weight 0)
 
         void Reset() => animator = GetComponent<Animator>();
 
@@ -97,10 +110,12 @@ namespace VXR.Story
         {
             if (animator == null) animator = GetComponent<Animator>();
             if (muzzleFlash != null) muzzleFlash.enabled = false;
+            if (muzzleFlashVisual != null) muzzleFlashVisual.SetActive(false);
         }
 
         Vector3 PlayerHead()
         {
+            if (aimTarget != null) return aimTarget.position;
             if (_head == null && Camera.main != null) _head = Camera.main.transform;
             return _head != null ? _head.position : transform.position + transform.forward * 1.5f + Vector3.up * 1.2f;
         }
@@ -186,7 +201,7 @@ namespace VXR.Story
             yield return Say(lastLine);
             yield return new WaitForSeconds(pauseBeforeShot);
 
-            // the shot: rifle up onto the player, a beat, fire
+            // the shot: pistol up onto the player, a beat, fire
             if (!string.IsNullOrEmpty(shootAnimTrigger)) animator.SetTrigger(shootAnimTrigger);
             for (float t = 0; t < raiseSeconds; t += Time.deltaTime)
             {
@@ -198,12 +213,23 @@ namespace VXR.Story
             _kick = 1f;
             if (body != null && gunshot != null) body.PlayOneShot(gunshot);
             else if (gunshot != null) SoundVolume.PlayAt(gunshot, transform.position + Vector3.up * 1.4f);
-            if (muzzleFlash != null) muzzleFlash.enabled = true;
+            Flash(true);
+            yield return new WaitForSeconds(flashSeconds);   // the player sees the flash (and the kick) before the cut
             if (cutToBlack && director.fader != null) yield return director.fader.FadeOut(0f);
-            yield return new WaitForSeconds(flashSeconds);
-            if (muzzleFlash != null) muzzleFlash.enabled = false;
+            Flash(false);
             _look = 0f;
             yield return new WaitForSeconds(gunshot != null ? Mathf.Min(gunshot.length, 2.5f) : 1f);   // the ringing, over black
+        }
+
+        /// <summary>The muzzle flash on/off (light + sprites, a random roll each shot).</summary>
+        public void Flash(bool on)
+        {
+            if (muzzleFlash != null) muzzleFlash.enabled = on;
+            if (muzzleFlashVisual != null)
+            {
+                if (on) muzzleFlashVisual.transform.localRotation = Quaternion.Euler(0, 0, Random.Range(0f, 360f));
+                muzzleFlashVisual.SetActive(on);
+            }
         }
 
         IEnumerator Say(AudioClip clip)
@@ -219,6 +245,26 @@ namespace VXR.Story
             if (_kick > 0f) _kick = Mathf.Max(0f, _kick - Time.deltaTime / 0.15f);
         }
 
+        void LateUpdate()
+        {
+            if (gun == null || animator == null) return;
+            var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (hand == null) return;
+            if (_aim <= 0f && _goalMeasured)
+            {
+                // not aiming: the hand is the animation's, so (goal -> gun) is visible here; first estimate of the offset
+                var goalToGun = Quaternion.Inverse(_animGoal) * gun.rotation;
+                _goalFromAim = Quaternion.Inverse(goalToGun);
+                _goalKnown = true;
+            }
+            else if (_aim >= 0.98f && _goalKnown)
+            {
+                // aiming: nudge the offset by what's still off between the gun and the aim (converges in a few frames)
+                var m = Quaternion.Inverse(_aimRot) * gun.rotation;
+                _goalFromAim = Quaternion.Slerp(_goalFromAim, Quaternion.Inverse(m) * _goalFromAim, 0.5f);
+            }
+        }
+
         void OnAnimatorIK(int layer)
         {
             if (animator == null) return;
@@ -228,25 +274,31 @@ namespace VXR.Story
 
             if (_aim <= 0f)
             {
+                _animGoal = animator.GetIKRotation(AvatarIKGoal.RightHand);
+                _goalMeasured = true;
                 animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f); animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
                 animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f); animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
                 return;
             }
-            // shouldered: grip just in front of the right shoulder, barrel on the player; support hand on the foregrip
-            var shoulderBone = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            Vector3 shoulder = shoulderBone != null ? shoulderBone.position : transform.position + Vector3.up * 1.45f + transform.right * 0.18f;
-            Vector3 aim = (target - shoulder).normalized;
-            Vector3 grip = shoulder + aim * 0.26f - transform.right * 0.04f - Vector3.up * 0.07f - aim * (0.06f * _kick);
+            // two-handed pistol: arms out in front of his chest, barrel on the player, the left hand cupping the right
+            var rs = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var ls = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Vector3 chest = rs != null && ls != null ? (rs.position + ls.position) * 0.5f : transform.position + Vector3.up * 1.45f;
+            Vector3 aim = (target - chest).normalized;
+            Vector3 grip = chest + aim * pistolReach + transform.right * 0.03f - Vector3.up * 0.09f - aim * (0.07f * _kick);
             aim = (target - grip).normalized;
-            var handRot = Quaternion.LookRotation(aim, Vector3.up) *
-                          Quaternion.Inverse(Quaternion.LookRotation(barrelInHand.normalized, upInHand.normalized));
+            var aimRot = Quaternion.LookRotation(aim, Vector3.up) * Quaternion.Euler(-14f * _kick, 0, 0);   // muzzle climb
+            _aimRot = aimRot;
+            var handRot = _goalKnown ? aimRot * _goalFromAim
+                                     : aimRot * Quaternion.Inverse(Quaternion.LookRotation(barrelInHand.normalized, upInHand.normalized));
             animator.SetIKPositionWeight(AvatarIKGoal.RightHand, _aim);
             animator.SetIKRotationWeight(AvatarIKGoal.RightHand, _aim);
             animator.SetIKPosition(AvatarIKGoal.RightHand, grip);
             animator.SetIKRotation(AvatarIKGoal.RightHand, handRot);
-            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _aim * 0.9f);
+            Vector3 gunUp = aimRot * Vector3.up, gunRight = aimRot * Vector3.right;
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _aim * 0.95f);
             animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
-            animator.SetIKPosition(AvatarIKGoal.LeftHand, grip + aim * foregripDistance - Vector3.up * 0.04f);
+            animator.SetIKPosition(AvatarIKGoal.LeftHand, grip - gunRight * 0.03f - gunUp * 0.045f + aim * 0.01f);
         }
     }
 }

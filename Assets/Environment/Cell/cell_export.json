@@ -1,0 +1,879 @@
+{
+ "floor_y": 0.049,
+ "min": [
+  -2.604,
+  0.049,
+  -1.815
+ ],
+ "max": [
+  4.885,
+  5.081,
+  1.194
+ ],
+ "objects": [
+  {
+   "name": "Cell_41_Wood",
+   "min": [
+    2.792,
+    0.049,
+    0.125
+   ],
+   "max": [
+    3.917,
+    0.656,
+    0.189
+   ],
+   "materials": [
+    "M_Cell_Wood"
+   ]
+  },
+  {
+   "name": "Cell_42_Wood",
+   "min": [
+    2.792,
+    0.049,
+    0.91
+   ],
+   "max": [
+    3.917,
+    0.656,
+    0.974
+   ],
+   "materials": [
+    "M_Cell_Wood"
+   ]
+  },
+  {
+   "name": "Cell_43_Wood",
+   "min": [
+    2.81,
+    0.076,
+    0.158
+   ],
+   "max": [
+    3.898,
+    0.659,
+    0.955
+   ],
+   "materials": [
+    "M_Cell_Wood"
+   ]
+  },
+  {
+   "name": "Cell_44_Ceramic",
+   "min": [
+    3.566,
+    0.677,
+    0.315
+   ],
+   "max": [
+    3.694,
+    0.77,
+    0.409
+   ],
+   "materials": [
+    "M_Cell_Ceramic"
+   ]
+  },
+  {
+   "name": "Cell_17_Glass",
+   "min": [
+    2.788,
+    0.676,
+    0.253
+   ],
+   "max": [
+    2.909,
+    0.847,
+    0.374
+   ],
+   "materials": [
+    "M_Cell_Glass"
+   ]
+  },
+  {
+   "name": "Cell_18_Steel",
+   "min": [
+    2.791,
+    0.842,
+    0.256
+   ],
+   "max": [
+    2.906,
+    0.859,
+    0.371
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_19_WhiteSteel",
+   "min": [
+    2.759,
+    0.673,
+    0.658
+   ],
+   "max": [
+    2.985,
+    0.705,
+    0.884
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_01_Fixture",
+   "min": [
+    2.86,
+    0.698,
+    0.676
+   ],
+   "max": [
+    2.962,
+    1.057,
+    0.783
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_20_Fixture",
+   "min": [
+    2.867,
+    0.986,
+    0.619
+   ],
+   "max": [
+    3.017,
+    1.097,
+    0.772
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_33_Steel",
+   "min": [
+    2.852,
+    0.986,
+    0.462
+   ],
+   "max": [
+    3.171,
+    1.172,
+    0.782
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_37_Steel",
+   "min": [
+    2.326,
+    0.251,
+    -1.741
+   ],
+   "max": [
+    3.946,
+    0.436,
+    -0.746
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_00_Steel",
+   "min": [
+    2.28,
+    0.049,
+    -1.741
+   ],
+   "max": [
+    3.99,
+    0.923,
+    -0.746
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_39_Steel",
+   "min": [
+    2.296,
+    0.212,
+    -1.718
+   ],
+   "max": [
+    3.974,
+    0.683,
+    -0.769
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_40_Steel",
+   "min": [
+    2.296,
+    0.221,
+    -1.591
+   ],
+   "max": [
+    3.974,
+    0.668,
+    -0.896
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_08_Wood",
+   "min": [
+    2.655,
+    0.656,
+    0.093
+   ],
+   "max": [
+    4.054,
+    0.675,
+    1.006
+   ],
+   "materials": [
+    "M_Cell_Wood"
+   ]
+  },
+  {
+   "name": "Cell_35_FloorTile",
+   "min": [
+    -2.493,
+    0.049,
+    -1.815
+   ],
+   "max": [
+    4.715,
+    3.523,
+    1.025
+   ],
+   "materials": [
+    "M_Cell_FloorTile",
+    "M_Cell_Wall"
+   ]
+  },
+  {
+   "name": "Cell_36_WhiteSteel",
+   "min": [
+    -2.196,
+    0.049,
+    -1.815
+   ],
+   "max": [
+    4.143,
+    0.131,
+    1.018
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_34_Fixture",
+   "min": [
+    0.864,
+    2.139,
+    -0.453
+   ],
+   "max": [
+    1.261,
+    2.255,
+    -0.056
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_25_Fixture",
+   "min": [
+    0.984,
+    2.25,
+    -0.333
+   ],
+   "max": [
+    1.141,
+    2.357,
+    -0.176
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_05_Fixture",
+   "min": [
+    1.059,
+    2.226,
+    -0.259
+   ],
+   "max": [
+    1.067,
+    4.693,
+    -0.251
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_47_WhiteSteel",
+   "min": [
+    4.098,
+    2.524,
+    -1.407
+   ],
+   "max": [
+    4.885,
+    3.072,
+    -0.874
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_48_Ceramic",
+   "min": [
+    4.076,
+    2.597,
+    -1.337
+   ],
+   "max": [
+    4.112,
+    3.001,
+    -0.945
+   ],
+   "materials": [
+    "M_Cell_Ceramic"
+   ]
+  },
+  {
+   "name": "Cell_26_Steel",
+   "min": [
+    4.082,
+    2.605,
+    -1.389
+   ],
+   "max": [
+    4.122,
+    2.965,
+    -0.895
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_09_Paper",
+   "min": [
+    2.898,
+    0.677,
+    0.264
+   ],
+   "max": [
+    3.387,
+    0.677,
+    0.7
+   ],
+   "materials": [
+    "M_Cell_Paper"
+   ]
+  },
+  {
+   "name": "Cell_10_Ceramic",
+   "min": [
+    2.89,
+    0.676,
+    0.254
+   ],
+   "max": [
+    3.39,
+    0.676,
+    0.703
+   ],
+   "materials": [
+    "M_Cell_Ceramic"
+   ]
+  },
+  {
+   "name": "Cell_15_Paper",
+   "min": [
+    3.394,
+    0.677,
+    0.531
+   ],
+   "max": [
+    3.846,
+    0.677,
+    0.802
+   ],
+   "materials": [
+    "M_Cell_Paper"
+   ]
+  },
+  {
+   "name": "Cell_16_Ceramic",
+   "min": [
+    3.386,
+    0.676,
+    0.522
+   ],
+   "max": [
+    3.853,
+    0.676,
+    0.803
+   ],
+   "materials": [
+    "M_Cell_Ceramic"
+   ]
+  },
+  {
+   "name": "Cell_11_Fixture",
+   "min": [
+    -0.64,
+    0.082,
+    0.905
+   ],
+   "max": [
+    -0.247,
+    0.444,
+    1.1
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_27_Fixture",
+   "min": [
+    -0.651,
+    0.398,
+    0.983
+   ],
+   "max": [
+    -0.234,
+    0.437,
+    1.022
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_28_Fixture",
+   "min": [
+    -0.651,
+    0.093,
+    0.976
+   ],
+   "max": [
+    -0.234,
+    0.146,
+    1.029
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_29_Fixture",
+   "min": [
+    -0.665,
+    0.049,
+    0.873
+   ],
+   "max": [
+    -0.224,
+    0.111,
+    1.132
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_06_Steel",
+   "min": [
+    -0.494,
+    0.171,
+    0.967
+   ],
+   "max": [
+    3.449,
+    0.216,
+    1.012
+   ],
+   "materials": [
+    "M_Cell_Steel"
+   ]
+  },
+  {
+   "name": "Cell_07_Fixture",
+   "min": [
+    -1.556,
+    1.139,
+    1.158
+   ],
+   "max": [
+    -1.534,
+    5.081,
+    1.181
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_49_Fixture",
+   "min": [
+    -1.609,
+    0.88,
+    1.094
+   ],
+   "max": [
+    -1.481,
+    1.216,
+    1.194
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_50_Fixture",
+   "min": [
+    -1.575,
+    0.952,
+    1.082
+   ],
+   "max": [
+    -1.515,
+    1.154,
+    1.114
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_31_LampShade",
+   "min": [
+    1.005,
+    2.087,
+    -0.313
+   ],
+   "max": [
+    1.121,
+    2.231,
+    -0.197
+   ],
+   "materials": [
+    "M_Cell_LampShade"
+   ]
+  },
+  {
+   "name": "Cell_51_Cotton",
+   "min": [
+    2.299,
+    0.379,
+    -1.734
+   ],
+   "max": [
+    3.967,
+    0.58,
+    -0.756
+   ],
+   "materials": [
+    "M_Cell_Cotton"
+   ]
+  },
+  {
+   "name": "Cell_52_Cotton",
+   "min": [
+    3.544,
+    0.506,
+    -1.559
+   ],
+   "max": [
+    3.885,
+    0.706,
+    -0.926
+   ],
+   "materials": [
+    "M_Cell_Cotton"
+   ]
+  },
+  {
+   "name": "Cell_32_Liquid",
+   "min": [
+    2.795,
+    0.683,
+    0.261
+   ],
+   "max": [
+    2.902,
+    0.79,
+    0.368
+   ],
+   "materials": [
+    "M_Cell_Liquid"
+   ]
+  },
+  {
+   "name": "Cell_14_Fixture",
+   "min": [
+    -2.604,
+    3.657,
+    -1.781
+   ],
+   "max": [
+    4.729,
+    3.657,
+    1.153
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_38_Ceramic",
+   "min": [
+    1.006,
+    0.434,
+    -1.749
+   ],
+   "max": [
+    1.506,
+    0.819,
+    -1.25
+   ],
+   "materials": [
+    "M_Cell_Ceramic"
+   ]
+  },
+  {
+   "name": "Cell_02_Liquid",
+   "min": [
+    1.225,
+    0.268,
+    -1.809
+   ],
+   "max": [
+    1.287,
+    0.465,
+    -1.426
+   ],
+   "materials": [
+    "M_Cell_Liquid"
+   ]
+  },
+  {
+   "name": "Cell_45_WhiteSteel",
+   "min": [
+    1.203,
+    0.42,
+    -1.498
+   ],
+   "max": [
+    1.297,
+    0.432,
+    -1.416
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_03_WhiteSteel",
+   "min": [
+    1.181,
+    0.756,
+    -1.632
+   ],
+   "max": [
+    1.331,
+    0.794,
+    -1.446
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_21_WhiteSteel",
+   "min": [
+    1.162,
+    0.723,
+    -1.643
+   ],
+   "max": [
+    1.356,
+    0.854,
+    -1.451
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_24_Fixture",
+   "min": [
+    0.248,
+    0.472,
+    -1.789
+   ],
+   "max": [
+    0.303,
+    0.529,
+    -1.733
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_22_WhiteSteel",
+   "min": [
+    0.088,
+    0.264,
+    -1.815
+   ],
+   "max": [
+    0.463,
+    0.486,
+    -1.228
+   ],
+   "materials": [
+    "M_Cell_WhiteSteel"
+   ]
+  },
+  {
+   "name": "Cell_23_Ceramic",
+   "min": [
+    0.088,
+    0.486,
+    -1.732
+   ],
+   "max": [
+    0.463,
+    0.51,
+    -1.255
+   ],
+   "materials": [
+    "M_Cell_Ceramic"
+   ]
+  },
+  {
+   "name": "Cell_04_Liquid",
+   "min": [
+    0.255,
+    0.161,
+    -1.707
+   ],
+   "max": [
+    0.296,
+    0.292,
+    -1.452
+   ],
+   "materials": [
+    "M_Cell_Liquid"
+   ]
+  },
+  {
+   "name": "Cell_12_Fixture",
+   "min": [
+    -2.264,
+    0.114,
+    -0.762
+   ],
+   "max": [
+    -2.233,
+    1.768,
+    0.134
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_13_Fixture",
+   "min": [
+    -2.269,
+    1.161,
+    -0.536
+   ],
+   "max": [
+    -2.228,
+    1.448,
+    -0.092
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_46_Fixture",
+   "min": [
+    -2.293,
+    0.71,
+    -0.733
+   ],
+   "max": [
+    -2.204,
+    0.975,
+    -0.601
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  },
+  {
+   "name": "Cell_30_Fixture",
+   "min": [
+    -2.362,
+    0.851,
+    -0.686
+   ],
+   "max": [
+    -2.136,
+    0.89,
+    -0.456
+   ],
+   "materials": [
+    "M_Cell_Fixture"
+   ]
+  }
+ ],
+ "dropped": [
+  "摄像机",
+  "立方体.018",
+  "聚光",
+  "点光",
+  "点光.001",
+  "点光.002",
+  "聚光.001",
+  "平面.007",
+  "紊流",
+  "紊流.001",
+  "点光.003",
+  "平面.009"
+ ],
+ "tris": 60144
+}

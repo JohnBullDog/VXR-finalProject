@@ -187,7 +187,9 @@ namespace VXR.EditorTools.Story
                 if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                 if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             }
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            // paper is ~73% white and matte, so the flashlight held close doesn't white the label out
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f, 1f));
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
             EditorUtility.SetDirty(m);
             return m;
         }
