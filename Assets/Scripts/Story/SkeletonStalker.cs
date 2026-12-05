@@ -11,8 +11,9 @@ namespace VXR.Story
     /// enough that it's hard to make out. When it appears a heartbeat starts and speeds up for a couple of seconds.
     ///
     /// - Left alone, it vanishes after a few seconds and comes back a little closer.
-    /// - Shine the flashlight its way and it fades out, with a sound, before the beam reaches it, and starts again from
-    ///   far away. If the beam would reach it before it has faded, the flashlight flickers until it's gone.
+    /// - Hold the flashlight on it for a moment (<see cref="flashlightHoldSeconds"/>; a flick of the wrist passing over it
+    ///   doesn't count) and it fades out, with a sound, and starts again from far away. The flashlight flickers while
+    ///   it fades.
     /// - Any other light (the passing truck's headlight, a lamp flickering on) also makes it fade before it's lit, but it
     ///   comes back in the same place as soon as the light has passed.
     /// - Once it would come closer than <see cref="jumpscareDistance"/>, it appears right behind the player instead, and
@@ -75,7 +76,9 @@ namespace VXR.Story
         public float lightLookAhead = 0.4f;
 
         [Header("Flashlight")]
-        [Tooltip("It starts fading when the beam's edge comes within this many degrees of it (more if the beam is swinging fast).")]
+        [Tooltip("Seconds the beam has to stay on it before it fades, so a flick of the wrist passing over it doesn't send it away.")]
+        public float flashlightHoldSeconds = 0.25f;
+        [Tooltip("It won't appear where the beam's edge is within this many degrees (more if the beam is swinging fast).")]
         public float warnDegrees = 20f;
         [Tooltip("Roughly half its body width (metres), for whether the beam touches it.")]
         public float bodyRadius = 0.45f;
@@ -144,6 +147,7 @@ namespace VXR.Story
         readonly Dictionary<Light, (Vector3 pos, Vector3 fwd)> _lastLight = new Dictionary<Light, (Vector3, Vector3)>();
         readonly Dictionary<Light, (Vector3 vel, Vector3 turn)> _lightVel = new Dictionary<Light, (Vector3, Vector3)>();
         float _nextLightScan;
+        float _beamHold;
         Vector3 _lastBeamFwd;
         float _beamTurnSpeed;
 
@@ -212,6 +216,7 @@ namespace VXR.Story
 
             Appear(spot);
             StartHeartbeat();
+            _beamHold = 0f;
             var outcome = Outcome.Timeout;
             float left = presentSeconds;
             while (true)
@@ -222,7 +227,10 @@ namespace VXR.Story
                     left -= Time.deltaTime;
                     FacePlayer();
                     if (Blocked) { outcome = Outcome.Blocked; break; }
-                    if (FlashlightThreat(out _)) { outcome = Outcome.Flashlight; break; }
+                    // the beam has to stay on it for a moment (a wrist flick passing over it doesn't count)
+                    FlashlightThreat(out bool lit);
+                    _beamHold = lit ? _beamHold + Time.deltaTime : Mathf.Max(0f, _beamHold - Time.deltaTime * 2f);
+                    if (_beamHold >= flashlightHoldSeconds) { outcome = Outcome.Flashlight; break; }
                     if (LitSoon(ChestOf(_spot))) { outcome = Outcome.OtherLight; break; }
                     yield return null;
                 }
