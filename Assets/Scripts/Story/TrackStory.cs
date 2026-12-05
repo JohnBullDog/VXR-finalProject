@@ -91,6 +91,9 @@ namespace VXR.Story
         [Tooltip("After the line the robot roars, runs past the player and crashes out through a window " +
                  "(Story Director > Rampage, RobotRampage). Used instead of Robot Attacks.")]
         public bool robotBreaksOut;
+        [Tooltip("While the line plays the robot walks to the table barricading the side hallway and shoves it out of the " +
+                 "doorway (Story Director > Escape Way, EscapeWay). The fade waits until it's done.")]
+        public bool robotClearsWay;
         [Tooltip("The lights flicker hard for this many seconds as the ending starts (Lights Out). 0 = no flicker.")]
         public float flickerLightsSeconds;
         [Tooltip("Plays over black after the fade.")]

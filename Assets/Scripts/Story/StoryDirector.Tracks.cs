@@ -21,7 +21,26 @@ namespace VXR.Story
         /// <summary>True while the story waits for a record to be put on.</summary>
         public bool IsWaitingForRecord => _state == State.WaitingForRecord;
         /// <summary>The story has started and hasn't reached an ending or a fatal jumpscare.</summary>
-        public bool IsInPlay => _state == State.WaitingForRecord || _state == State.RobotPlaying;
+        public bool IsFinished => _state == State.Finished;
+
+        /// <summary>Something else (the skeleton stalker) caught the player: the same game over as the robot's
+        /// jumpscare, fade to black and the end menu (Continue retries from the next record). Its own lunge has
+        /// already played.</summary>
+        public void GameOverFromElsewhere()
+        {
+            if (_state == State.Finished) return;
+            StartCoroutine(GameOverElsewhere());
+        }
+
+        IEnumerator GameOverElsewhere()
+        {
+            _state = State.Finished;
+            SetAccepting(false);
+            if (trackStory != null) _trackCanContinue = true;
+            onGameOver.Invoke();
+            if (fader != null) yield return fader.FadeOut(gameOverFadeSeconds);
+            ShowEndMenu(true);
+        }
 
         void StartTracks()
         {
@@ -72,7 +91,7 @@ namespace VXR.Story
         }
 
         float _hintIdle;
-        bool _hinting;
+        bool _hinting, _hintSetting, _hintSettingKnown, _hintNow;
 
         /// <summary>The next record of track <paramref name="t"/> (the one that moves it on), if it's out in the room; else null.</summary>
         public RecordData NextRecord(int t)
@@ -83,14 +102,20 @@ namespace VXR.Story
             var want = steps[_progress[t]].record;
             if (want == null) return null;
             foreach (var r in _records)
-                if (r != null && r.story == want && r.gameObject.activeInHierarchy && recordPlayer.Playing != r) return r;
+                if (r != null && r.story == want && r.gameObject.activeInHierarchy) return r;   // even if it's sitting on the turntable
             return null;
         }
 
+        /// <summary>In the player's hand. A record sitting on the turntable (or in any other socket) is selected by
+        /// that socket, which doesn't count: the last record played stays there looping, and counting it as held kept
+        /// the firefly wait from ever running.</summary>
         static bool Held(RecordData r)
         {
             var g = r != null ? r.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() : null;
-            return g != null && g.isSelected;
+            if (g == null || !g.isSelected) return false;
+            foreach (var i in g.interactorsSelecting)
+                if (!(i is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)) return true;
+            return false;
         }
 
         // after fireflyHintSeconds of waiting without a record played, a swarm gathers around the next record of every
@@ -99,7 +124,12 @@ namespace VXR.Story
         void UpdateFireflyHint()
         {
             if (fireflies == null || fireflies.Length == 0) return;
-            if (_state != State.WaitingForRecord || !GameSettings.FireflyHints)   // off in the Settings Menu by default
+            bool setting = GameSettings.FireflyHints;
+            // just switched on in the Settings Menu: the player is stuck now, so they come straight away
+            if (setting && !_hintSetting && _hintSettingKnown) _hintNow = true;
+            if (!setting) _hintNow = false;
+            _hintSetting = setting; _hintSettingKnown = true;
+            if (_state != State.WaitingForRecord || !setting)   // off in the Settings Menu by default
             {
                 _hintIdle = 0f;
                 if (_hinting) { _hinting = false; foreach (var f in fireflies) if (f != null) f.Hide(); }
@@ -110,6 +140,7 @@ namespace VXR.Story
                 if (_records.Any(Held)) { _hintIdle = 0f; return; }                // busy with a record
                 if (computer != null && computer.IsPlaying) return;                 // the prompt is still playing
                 _hintIdle += Time.deltaTime;
+                if (_hintNow) { _hintIdle = fireflyHintSeconds; _hintNow = false; }
                 if (_hintIdle < fireflyHintSeconds) return;
                 _hinting = true;
                 Debug.Log($"[Story] no record for {fireflyHintSeconds:0} s: fireflies gather at the next record of each track", this);
@@ -282,6 +313,10 @@ namespace VXR.Story
             var lo = lightsOut != null ? lightsOut : LightsOut.Instance;
             if (e.flickerLightsSeconds > 0 && lo != null) StartCoroutine(lo.Stutter(e.flickerLightsSeconds));
 
+            // the robot clears the way out while it talks (it sets off partway into the line)
+            bool clearing = e.robotClearsWay && escapeWay != null;
+            if (clearing) StartCoroutine(escapeWay.ClearTheWay());
+
             bool agentShot = false;
             if (e.agentSilences && agent != null)
             {
@@ -297,6 +332,8 @@ namespace VXR.Story
                 if (robot != null && !string.IsNullOrEmpty(e.robotAnimation)) robot.Trigger(e.robotAnimation);
                 yield return HandlerSays(e.line);
             }
+            if (clearing)   // the line is over: let it finish (it's in the doorway, looking back at the player)
+                for (float w = 0f; escapeWay.IsBusy && w < 20f; w += Time.deltaTime) yield return null;
             if (e.robotBreaksOut && rampage != null)
                 yield return rampage.Rampage(this);
             else if (e.robotAttacks && robot != null)

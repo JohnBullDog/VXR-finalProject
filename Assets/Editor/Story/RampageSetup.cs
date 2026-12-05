@@ -488,7 +488,7 @@ namespace VXR.EditorTools.Story
         const float Cell = 0.2f;
 
         /// <summary>Grid search over the floor for a route with room for the robot's body; keeps away from the player's seat.</summary>
-        static List<Vector3> FindPath(StoryRobot robot, Vector3 from, Vector3 to, Vector3 player)
+        internal static List<Vector3> FindPath(StoryRobot robot, Vector3 from, Vector3 to, Vector3 player, int maxCells = 60)
         {
             float y = from.y;
             Vector2Int C(Vector3 p) => new Vector2Int(Mathf.RoundToInt(p.x / Cell), Mathf.RoundToInt(p.z / Cell));
@@ -517,7 +517,7 @@ namespace VXR.EditorTools.Story
             while (q.Count > 0 && !prev.ContainsKey(goal))
             {
                 var c = q.Dequeue();
-                if ((c - start).sqrMagnitude > 60 * 60) continue;
+                if ((c - start).sqrMagnitude > maxCells * maxCells) continue;
                 foreach (var d in dirs)
                 {
                     var nb = c + d;
@@ -558,9 +558,9 @@ namespace VXR.EditorTools.Story
         }
 
         /// <summary>Room for the robot's body standing here (low boxes count; the robot, records and the player don't).</summary>
-        static HashSet<Collider> _seat;
+        internal static HashSet<Collider> _seat;
 
-        static bool Clear(StoryRobot robot, Vector3 feet, float r = 0.3f)
+        internal static bool Clear(StoryRobot robot, Vector3 feet, float r = 0.3f)
         {
             var hits = Physics.OverlapCapsule(feet + Vector3.up * (0.12f + r), feet + Vector3.up * 1.75f, r, ~0, QueryTriggerInteraction.Ignore);
             foreach (var c in hits)
@@ -579,7 +579,7 @@ namespace VXR.EditorTools.Story
                 ? hit.point.y : fallback;
         }
 
-        static float Length(List<Vector3> p) { float l = 0; for (int i = 1; i < p.Count; i++) l += Vector3.Distance(p[i - 1], p[i]); return l; }
+        internal static float Length(List<Vector3> p) { float l = 0; for (int i = 1; i < p.Count; i++) l += Vector3.Distance(p[i - 1], p[i]); return l; }
 
         static AudioClip Clip(string n) => AssetDatabase.LoadAssetAtPath<AudioClip>($"{Audio}/{n}.wav");
 

@@ -112,8 +112,12 @@ namespace VXR.Story
         [Tooltip("Seconds it waits behind the player for them to turn round before lunging anyway.")]
         public float lungeAfter = 3f;
         public float scareSeconds = 2.4f;
-        [Tooltip("Lights its face during the jumpscare.")]
-        public Light scareLight;
+        [Tooltip("Seconds into the lunge before the game over (fade to black, end menu) starts.")]
+        public float gameOverAfter = 1.2f;
+        [Tooltip("Hold the player in place during the lunge (head pinned, turned to face it), like the desk robot's grab.")]
+        public bool holdPlayer = true;
+        [Tooltip("Roughly how long (seconds) it takes to pull the player's head back to where it was grabbed.")]
+        public float holdPullSeconds = 0.15f;
 
         /// <summary>Other systems can keep it away (each adds one while it must stay hidden).</summary>
         public static int Blockers;
@@ -167,7 +171,6 @@ namespace VXR.Story
                 }
             }
             if (heartbeat != null) _hbBaseVolume = heartbeat.volume;
-            if (scareLight != null) scareLight.enabled = false;
             _distance = startDistance;
             Hide();
         }
@@ -175,6 +178,7 @@ namespace VXR.Story
         void OnDisable()
         {
             if (flashlight != null) flashlight.flicker = 1f;
+            if (_holding) ReleasePlayer();
         }
 
         Transform Head
@@ -296,27 +300,73 @@ namespace VXR.Story
             Appear(at);
             model.rotation = Quaternion.LookRotation(-fwd, Vector3.up);
             if (animator != null && !string.IsNullOrEmpty(jumpscareState)) animator.PlayInFixedTime(jumpscareState, 0, jumpscareStartSeconds);
-            if (scareLight != null)
-            {
-                scareLight.transform.position = head.position + fwd * 0.2f + Vector3.up * 0.1f;
-                scareLight.enabled = true;
-            }
+            if (holdPlayer) StartCoroutine(HoldPlayer(head.position));
             if (scareClip != null)
             {
                 if (heartbeat != null) heartbeat.PlayOneShot(scareClip, 1f / Mathf.Max(0.05f, _hbBaseVolume));
                 else if (body != null) body.PlayOneShot(scareClip);
             }
             StopHeartbeat(0.3f);
+            bool killed = false;
             for (float t = 0f; t < scareSeconds; t += Time.deltaTime)
             {
                 if (flashlight != null) flashlight.flicker = Random.value < 0.5f ? Random.Range(0f, 0.3f) : 1f;
+                // it kills the player: the game over fade starts while its face is still in theirs
+                if (!killed && t >= gameOverAfter && director != null) { director.GameOverFromElsewhere(); killed = true; }
                 yield return null;
             }
             if (flashlight != null) flashlight.flicker = 1f;
-            if (scareLight != null) scareLight.enabled = false;
+            // stay put behind the black screen until the player picks Continue (or the scene restarts)
+            while (killed && director != null && director.IsFinished) yield return null;
+            ReleasePlayer();
             Hide();
             _distance = startDistance;
             yield return new WaitForSeconds(Random.Range(afterScareDelay.x, afterScareDelay.y));
+        }
+
+        // ------------------------------------------------------------------ holding the player (like the desk robot's grab)
+
+        bool _holding;
+        Transform _holdOffset, _holdOrigin;
+        Vector3 _holdOffsetStart, _holdOriginPos;
+        Quaternion _holdOriginRot;
+
+        /// <summary>
+        /// Pins the player's head where it was when it lunged and keeps them turned to its skull: their view rides on
+        /// the camera offset (the rig stays on the floor), so walking or leaning away does nothing. Undone by
+        /// <see cref="ReleasePlayer"/>.
+        /// </summary>
+        IEnumerator HoldPlayer(Vector3 pin)
+        {
+            var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null || origin.Camera == null || origin.CameraFloorOffsetObject == null) yield break;
+            var cam = origin.Camera.transform;
+            _holdOffset = origin.CameraFloorOffsetObject.transform;
+            _holdOffsetStart = _holdOffset.localPosition;
+            _holdOrigin = origin.transform;
+            _holdOriginPos = _holdOrigin.position; _holdOriginRot = _holdOrigin.rotation;
+            VXR.Seat.HoldPosition = true;
+            var skull = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            _holding = true;
+            while (_holding)
+            {
+                float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, holdPullSeconds / 3f));
+                _holdOffset.position += (pin - cam.position) * k;
+                Vector3 face = (skull != null ? skull.position : model.position + Vector3.up * lungeHeadHeight) - cam.position;
+                float yaw = Vector3.SignedAngle(Vector3.ProjectOnPlane(cam.forward, Vector3.up),
+                                                Vector3.ProjectOnPlane(face, Vector3.up), Vector3.up);
+                origin.RotateAroundCameraUsingOriginUp(yaw * k);
+                yield return null;
+            }
+        }
+
+        /// <summary>Puts the player back where they were before the hold (for Continue).</summary>
+        void ReleasePlayer()
+        {
+            _holding = false;
+            if (_holdOffset != null) { _holdOffset.localPosition = _holdOffsetStart; _holdOffset = null; }
+            if (_holdOrigin != null) { _holdOrigin.SetPositionAndRotation(_holdOriginPos, _holdOriginRot); _holdOrigin = null; }
+            VXR.Seat.HoldPosition = false;
         }
 
         // ------------------------------------------------------------------ showing and hiding
@@ -586,7 +636,6 @@ namespace VXR.Story
                 if (l.type == LightType.Directional) continue;               // the moon lights the street, not the room
                 if (l.bakingOutput.isBaked && l.bakingOutput.lightmapBakeType == LightmapBakeType.Baked) continue;   // in the probes
                 if (flashlight != null && l == flashlight.beam) continue;
-                if (l == scareLight) continue;
                 if (l.GetComponentInParent<FireflyHint>() != null) continue;
                 _lights.Add(l);
             }

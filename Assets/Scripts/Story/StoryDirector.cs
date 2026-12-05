@@ -31,6 +31,8 @@ namespace VXR.Story
         public StoryAgent agent;
         [Tooltip("The robot's break-out through the window, for track endings with Robot Breaks Out ticked (the Rampage ending).")]
         public RobotRampage rampage;
+        [Tooltip("The robot clearing the table out of the side hallway's doorway, for track endings with Robot Clears The Way ticked (the Escape ending).")]
+        public EscapeWay escapeWay;
         [Tooltip("Lights-out event (blinks, flickers). Empty = the scene's one, if any.")]
         public LightsOut lightsOut;
         public ScreenFader fader;

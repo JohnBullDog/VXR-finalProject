@@ -174,7 +174,8 @@ namespace VXR.EditorTools.Story
                     },
                     ending = new TrackEnding { name = "Ending: Escape", line = A("END_Escape_Line"), speaker = EndingSpeaker.Robot,
                                                robotAnimation = "Stand", afterFade = A("END_Escape_After"), fadeSeconds = 3f, gameOver = false,
-                                               flickerLightsSeconds = 1.6f },   // "the lights flicker hard"
+                                               flickerLightsSeconds = 1.6f,     // "the lights flicker hard"
+                                               robotClearsWay = true },        // shoves the table out of the side hallway (EscapeWay)
                 },
             };
             EditorUtility.SetDirty(story);

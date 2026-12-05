@@ -29,13 +29,23 @@ namespace VXR
         int _current = -1;
 
         public int CurrentClip => _current;
-        public bool IsPlaying => _vp != null && _vp.isPlaying;
+        /// <summary>A clip is playing. A clip that plays once counts as done at its end, even where the player keeps
+        /// reporting isPlaying on its last frame (seen on the headset): that held up the idle reminder and the firefly hint.</summary>
+        public bool IsPlaying => _vp != null && _vp.isPlaying && (_vp.isLooping || !AtEnd);
+
+        bool AtEnd => _vp.clip != null && _vp.length > 0.0 && _vp.time >= _vp.length - 0.15;
+
+        void OnClipEnd(VideoPlayer vp)
+        {
+            if (!vp.isLooping) vp.Pause();   // hold the last frame, stopped
+        }
 
         void Awake()
         {
             _vp = GetComponent<VideoPlayer>();
             _vp.playOnAwake = false;
             _vp.isLooping = loop;
+            _vp.loopPointReached += OnClipEnd;
             if (screen != null) _mat = screen.material;      // instance, so the asset isn't modified
             _interactable = GetComponent<XRBaseInteractable>();
             if (_interactable != null) _interactable.selectEntered.AddListener(OnSelected);

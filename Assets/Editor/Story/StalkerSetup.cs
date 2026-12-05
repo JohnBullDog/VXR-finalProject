@@ -256,7 +256,7 @@ namespace VXR.EditorTools
             foreach (var r in model.GetComponentsInChildren<Renderer>(true)) b.Encapsulate(r.bounds);
             notes.Add($"model {b.size.y:F2} m tall");
 
-            // sounds and the jumpscare light
+            // sounds
             var body = model.AddComponent<AudioSource>();
             body.playOnAwake = false; body.spatialBlend = 1f; body.minDistance = 1.5f; body.maxDistance = 20f;
             body.rolloffMode = AudioRolloffMode.Linear;
@@ -264,18 +264,11 @@ namespace VXR.EditorTools
             hbGo.transform.SetParent(root.transform, false);
             var hb = hbGo.AddComponent<AudioSource>();
             hb.playOnAwake = false; hb.spatialBlend = 0f; hb.volume = 0.9f;
-            var lightGo = new GameObject("Scare Light");
-            lightGo.transform.SetParent(root.transform, false);
-            var scareLight = lightGo.AddComponent<Light>();
-            scareLight.type = LightType.Point; scareLight.color = new Color(0.75f, 0.85f, 1f);
-            scareLight.intensity = 2f; scareLight.range = 2.2f; scareLight.shadows = LightShadows.None;
-            scareLight.lightmapBakeType = LightmapBakeType.Realtime; scareLight.enabled = false;
 
             stalker.model = model.transform;
             stalker.animator = animator;
             stalker.heartbeat = hb;
             stalker.body = body;
-            stalker.scareLight = scareLight;
             stalker.heartbeatClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scene/Stalker_Heartbeat.wav");
             stalker.vanishClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scene/Stalker_Vanish.wav");
             stalker.scareClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scene/Robot_Jumpscare.wav");
