@@ -254,7 +254,7 @@ namespace VXR.EditorTools.Story
             rampage.holePoint = new Vector3(glassX, col.y0 + 0.05f, cz0);   // feet just over the sill
             rampage.groundY = GroundOutside(hole + outward * 2.5f, floorY - 4f);
             rampage.streetDir = Vector3.back;
-            rampage.roar = Clip("SFX_RobotRoar");
+            rampage.roar = Clip("SFX_RobotScream") ?? Clip("SFX_RobotRoar");
             rampage.runSteps = Clip("SFX_RobotRun");
             var audioGo = robot.transform.Find("Rampage Audio")?.gameObject;
             if (audioGo == null)

@@ -29,6 +29,9 @@ namespace VXR
         [Tooltip("Turns the comfort vignette (narrows the view while moving) on / off.")]
         public Button vignetteButton;
         public TMP_Text vignetteLabel;
+        [Tooltip("Content option: leave out guns (GameSettings.AvoidGuns). Added to the panel at runtime if empty.")]
+        public Button gunsButton;
+        public TMP_Text gunsLabel;
         [Tooltip("Volume sliders (0..1; the middle is normal volume, right of it louder).")]
         public Slider effectsSlider, voicesSlider, musicSlider;
         public Button closeButton;
@@ -80,6 +83,10 @@ namespace VXR
             if (fireflyButton != null) fireflyButton.onClick.AddListener(() => { GameSettings.FireflyHints = !GameSettings.FireflyHints; Refresh(); });
             if (movementButton != null) movementButton.onClick.AddListener(() => { GameSettings.SmoothMotion = !GameSettings.SmoothMotion; Refresh(); });
             if (vignetteButton != null) vignetteButton.onClick.AddListener(() => { GameSettings.ComfortVignette = !GameSettings.ComfortVignette; Refresh(); });
+            if (gunsButton == null && canvas != null) AddGunsButton(this);
+            var note = canvas != null ? canvas.transform.Find("Panel/Firefly Hints Note") : null;   // menus built with the old wording
+            if (note != null && note.TryGetComponent<TMP_Text>(out var noteText)) noteText.text = FireflyNote;
+            if (gunsButton != null) gunsButton.onClick.AddListener(() => { GameSettings.AvoidGuns = !GameSettings.AvoidGuns; Refresh(); });
             if (closeButton != null) closeButton.onClick.AddListener(Close);
             WireSlider(effectsSlider, SoundKind.Effects);
             WireSlider(voicesSlider, SoundKind.Voices);
@@ -98,6 +105,7 @@ namespace VXR
             if (fireflyLabel != null) fireflyLabel.text = "Firefly hints: " + (GameSettings.FireflyHints ? "ON" : "OFF");
             if (movementLabel != null) movementLabel.text = "Movement: " + (GameSettings.SmoothMotion ? "SMOOTH" : "TELEPORT");
             if (vignetteLabel != null) vignetteLabel.text = "Comfort vignette: " + (GameSettings.ComfortVignette ? "ON" : "OFF");
+            if (gunsLabel != null) gunsLabel.text = "Leave out guns: " + (GameSettings.AvoidGuns ? "ON" : "OFF");
             if (effectsSlider != null) effectsSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Effects));
             if (voicesSlider != null) voicesSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Voices));
             if (musicSlider != null) musicSlider.SetValueWithoutNotify(GameSettings.Level(SoundKind.Music));
@@ -212,6 +220,9 @@ namespace VXR
         // ---------------------------------------------------------------- default look (used by the setup menu)
 
         /// <summary>Builds the default menu: a dark panel with a title, volume sliders, movement / vignette / firefly switches and Resume. Starts closed.</summary>
+        const string FireflyNote = "Stuck? Switch this on while the story is waiting for a record and fireflies gather at the " +
+                                   "next record of each story path. They leave once you play one: switch it off and on again for another hint.";
+
         public static SettingsMenu CreateDefault()
         {
             var root = new GameObject("Settings Menu");
@@ -254,18 +265,34 @@ namespace VXR
             note.anchorMin = new Vector2(0.08f, 0.2f); note.anchorMax = new Vector2(0.92f, 0.31f);
             note.offsetMin = note.offsetMax = Vector2.zero;
             var nt = note.gameObject.AddComponent<TextMeshProUGUI>();
-            nt.text = "Recommended only if you're stuck. Fireflies gather at the next record of each story path " +
-                      "after a while without one played. Turn it back off once you're moving again.";
+            nt.text = FireflyNote;
             nt.fontSize = 24;
             nt.fontStyle = FontStyles.Italic;
             nt.alignment = TextAlignmentOptions.Top;
             nt.textWrappingMode = TextWrappingModes.Normal;
             nt.color = new Color(0.62f, 0.66f, 0.62f);
             menu.closeButton = MakeButton(panel, "Resume", new Vector2(0.3f, 0.04f), new Vector2(0.7f, 0.13f), out _);
+            AddGunsButton(menu);
 
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;   // UI
             cgo.SetActive(false);
             return menu;
+        }
+
+        /// <summary>
+        /// The "Leave out guns" switch, between the firefly note and Resume (the note is pulled up a little to make room).
+        /// Works on menus built before the switch existed.
+        /// </summary>
+        public static void AddGunsButton(SettingsMenu menu)
+        {
+            var panel = menu.canvas != null ? menu.canvas.transform.Find("Panel") as RectTransform : null;
+            if (panel == null) return;
+            var note = panel.Find("Firefly Hints Note") as RectTransform;
+            if (note != null) { note.anchorMin = new Vector2(0.08f, 0.225f); note.anchorMax = new Vector2(0.92f, 0.315f); }
+            menu.gunsButton = MakeButton(panel, "Leave Out Guns", new Vector2(0.08f, 0.145f), new Vector2(0.92f, 0.215f), out menu.gunsLabel);
+            menu.gunsLabel.text = "Leave out guns: OFF";
+            menu.gunsLabel.fontSize = Mathf.Min(menu.gunsLabel.fontSize, 40);
+            foreach (var t in menu.gunsButton.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;   // UI
         }
 
         static Button MakeButton(Transform parent, string label, Vector2 min, Vector2 max, out TMP_Text text)

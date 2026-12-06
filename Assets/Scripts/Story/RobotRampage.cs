@@ -35,6 +35,8 @@ namespace VXR.Story
 
         [Header("Animator triggers (skipped if the controller doesn't have them)")]
         public string standTrigger = "Stand";
+        [Tooltip("Standing still after running (the stand-up's last pose).")]
+        public string standStillTrigger = "StandStill";
         public string roarTrigger = "Roar";
         public string runTrigger = "Run";
         public string leapTrigger = "Leap";
@@ -51,7 +53,9 @@ namespace VXR.Story
         public float runSpeed = 4.5f;
         [Tooltip("Seconds to reach full speed.")]
         public float accelerateSeconds = 0.5f;
-        public float turnDegreesPerSecond = 540f;
+        public float turnDegreesPerSecond = 300f;
+        [Tooltip("How far before and after each corner of the route it starts curving (metres).")]
+        public float cornerRadius = 0.9f;
         [Tooltip("Leap: where to start in the leap clip (seconds), so it picks up mid-stride from the run.")]
         public float leapStartSeconds = 0.2f;
         [Tooltip("Leap clip playback speed (the clip's own run-up is slower than the run).")]
@@ -87,7 +91,7 @@ namespace VXR.Story
         public float afterSeconds = 1.5f;
 
         [Header("Sound")]
-        [Tooltip("On the robot: roar and footsteps (3D).")]
+        [Tooltip("On the robot: footsteps (3D). The scream plays from the robot's voice source.")]
         public AudioSource body;
         public AudioClip roar;
         [Tooltip("Looping iron footsteps while it runs.")]
@@ -114,7 +118,8 @@ namespace VXR.Story
             if (pauseBeforeRoar > 0) yield return new WaitForSeconds(pauseBeforeRoar);
             Fire(roarTrigger);
             if (roarSoundDelay > 0) yield return new WaitForSeconds(roarSoundDelay);
-            if (body != null && roar != null) body.PlayOneShot(roar);
+            var scream = robot.voice != null ? robot.voice : body;   // its own source: stopping the footsteps mustn't cut it
+            if (scream != null && roar != null) scream.PlayOneShot(roar);
             if (lo != null && stutterSeconds > 0) StartCoroutine(lo.Stutter(stutterSeconds));
             yield return new WaitForSeconds(Mathf.Max(0f, roarSeconds - roarSoundDelay));
 
@@ -122,24 +127,19 @@ namespace VXR.Story
             Fire(runTrigger, standTrigger);
             if (robot.animator != null) robot.animator.speed = runSpeedScale;
             if (body != null && runSteps != null) { body.clip = runSteps; body.loop = true; body.pitch = Mathf.Lerp(0.85f, 1f, runSpeedScale); body.Play(); }
-            float speed = 0f, time = 0f, topSpeed = runSpeed * runSpeedScale;
-            foreach (var p in path)
+            // the roar leaves its body off its feet marker: settle into the run on the spot first, then
+            // along a smooth line through the route's corners, the run cycle in step with its speed
+            if (robot.animator != null) robot.animator.speed = 0.5f;
+            yield return PathWalker.HoldBodyStill(t, robot.animator, 0.3f);
+            var route = new System.Collections.Generic.List<Vector3> { t.position };
+            foreach (var p in path) if (p != null) route.Add(p.position);
+            var walker = new PathWalker
             {
-                if (p == null) continue;
-                while (true)
-                {
-                    Vector3 to = p.position - t.position; to.y = 0f;
-                    time += Time.deltaTime;
-                    speed = topSpeed * Mathf.Clamp01(time / Mathf.Max(0.01f, accelerateSeconds));
-                    float step = speed * Time.deltaTime;
-                    if (to.magnitude <= step) { t.position = new Vector3(p.position.x, p.position.y, p.position.z); break; }
-                    t.position += to.normalized * step;
-                    KnockNearby(t, to.normalized);
-                    t.position = new Vector3(t.position.x, Mathf.Lerp(t.position.y, p.position.y, 0.2f), t.position.z);
-                    Turn(t, to);
-                    yield return null;
-                }
-            }
+                speed = runSpeed * runSpeedScale, clipSpeed = runSpeed, accelerateSeconds = accelerateSeconds,
+                stopDistance = lookBackSeconds > 0f ? 1.6f : 0f, turnSharpness = 6f, minAnimSpeed = 0.5f,
+                onStep = d => KnockNearby(t, d),
+            };
+            yield return walker.Follow(t, robot.animator, SplinePath.Through(route, cornerRadius), stopAtEnd: lookBackSeconds > 0f);
 
             if (body != null) { body.Stop(); body.pitch = 1f; }
             if (robot.animator != null) robot.animator.speed = 1f;
@@ -147,13 +147,13 @@ namespace VXR.Story
             // ---- the look back: it stops in front of the window and stares at the player, then turns to the glass
             if (lookBackSeconds > 0f)
             {
-                Fire(standTrigger);
+                Fire(standStillTrigger, standTrigger);
                 var cam = Camera.main != null ? Camera.main.transform : null;
                 Vector3 toWindow = Vector3.ProjectOnPlane(new Vector3(holePoint.x, t.position.y, holePoint.z) - t.position, Vector3.up);
                 for (float f = 0f; f < lookBackSeconds; f += Time.deltaTime)
                 {
                     if (cam != null) Turn(t, cam.position - t.position);
-                    if (f < Time.deltaTime && body != null && roar != null) body.PlayOneShot(roar, 0.6f);   // a growl at the player
+                    if (f < Time.deltaTime && scream != null && roar != null && !scream.isPlaying) scream.PlayOneShot(roar, 0.6f);   // still screaming? let it carry on
                     yield return null;
                 }
                 for (float f = 0f; f < 0.35f; f += Time.deltaTime) { Turn(t, toWindow); yield return null; }

@@ -23,10 +23,12 @@ namespace VXR.Story
         [Header("Where he appears")]
         [Tooltip("Each blink of the lights, he's standing at the next of these, facing the player.")]
         public Transform[] appearPoints;
-        [Tooltip("Last blink: he's here, and walks (the animation's own steps) to Stop At when the lights come back.")]
+        [Tooltip("Last blink: he's here, and walks to Stop At when the lights come back (along a smooth line, moved by the walk clip's own steps).")]
         public Transform walkFrom;
         [Tooltip("Where he stops, beside the table.")]
         public Transform stopAt;
+        [Tooltip("Optional points the walk curves through between Walk From and Stop At.")]
+        public Transform[] walkVia;
 
         [Header("Timing")]
         [Tooltip("Seconds after the ending starts before the first blink (his footsteps and the door are in the ending's line).")]
@@ -94,6 +96,25 @@ namespace VXR.Story
         public float flashSeconds = 0.09f;
         [Tooltip("Cut to black on the shot (otherwise the ending's normal fade).")]
         public bool cutToBlack = true;
+        [Tooltip("Content option (GameSettings.AvoidGuns): seconds he stands over the player after the walk before the fade to the cell.")]
+        public float gunFreeHoldSeconds = 1.5f;
+
+        SplinePath _walkPath;
+        float _walkS, _walkScale = 1f;
+        bool _walking;
+
+        /// <summary>While walking: his root motion moves him along the walk line instead of wherever the clip points.</summary>
+        void OnAnimatorMove()
+        {
+            if (!_walking || _walkPath == null) return;
+            var d = animator.deltaPosition; d.y = 0f;
+            _walkS = Mathf.Min(_walkPath.Length, _walkS + d.magnitude * _walkScale);
+            var p = _walkPath.At(_walkS);
+            transform.position = new Vector3(p.x, transform.position.y, p.z);
+            var dir = _walkPath.Direction(Mathf.Min(_walkS + 0.2f, _walkPath.Length));
+            if (_walkS < _walkPath.Length - 0.05f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, Vector3.up), 1f - Mathf.Exp(-8f * Time.deltaTime));
+        }
 
         Transform _head;
         float _look;   // look-at IK weight
@@ -135,6 +156,7 @@ namespace VXR.Story
             animator.Update(0f);
             if (!string.IsNullOrEmpty(trigger)) animator.SetTrigger(trigger);
             _look = 1f; _aim = 0f;
+            if (gun != null) gun.gameObject.SetActive(!GameSettings.AvoidGuns);   // content option: no pistol at all
         }
 
         /// <summary>For editor previews/tools: holds him looking at the player with the rifle raised by <paramref name="weight"/>.</summary>
@@ -171,16 +193,30 @@ namespace VXR.Story
                 else Appear(walkFrom.position, rot, readyTrigger);
                 yield return new WaitForSeconds(walkDelay);
 
-                animator.applyRootMotion = true;
+                // the walk-to-stop clip's own steps carry him along a smooth line to his mark: each frame his root
+                // motion is measured and he's moved that far along the line (scaled so he stops right on it)
+                var route = new System.Collections.Generic.List<Vector3> { transform.position };
+                if (walkVia != null) foreach (var v in walkVia) if (v != null) route.Add(v.position);
+                route.Add(new Vector3(stopAt.position.x, transform.position.y, stopAt.position.z));
+                _walkPath = SplinePath.Through(route, 0.5f);
+                _walkS = 0f;
+                _walkScale = Mathf.Clamp(_walkPath.Length / Mathf.Max(0.1f, walkDistance), 0.6f, 1.6f);
+                _walking = true;
+                animator.ResetTrigger(readyTrigger);   // still pending from the blink: it would cut the walk off at once
                 animator.SetTrigger(walkTrigger);
                 if (body != null && steps != null) { body.clip = steps; body.loop = false; body.Play(); }
-                yield return new WaitForSeconds(walkSeconds * 0.92f);
-                animator.applyRootMotion = false;
+                for (float w = 0f; w < walkSeconds + 1f; w += Time.deltaTime)
+                {
+                    if (_walkS >= _walkPath.Length - 0.01f) break;
+                    var st = animator.GetCurrentAnimatorStateInfo(0);
+                    if (w > 0.5f && st.IsName(walkTrigger) && st.normalizedTime >= 0.99f) break;
+                    yield return null;
+                }
+                _walking = false;
                 if (body != null) body.Stop();
 
-                // settle: turn to the player and take up the last few centimetres to the mark
-                Vector3 p0 = transform.position, p1 = new Vector3(stopAt.position.x, p0.y, stopAt.position.z);
-                if ((p1 - p0).sqrMagnitude > 0.5f * 0.5f) p1 = p0;   // way off (blocked?): stay where he is
+                // settle: turn to the player, easing onto the mark
+                Vector3 p0 = transform.position, p1 = _walkPath.End;
                 Quaternion r0 = transform.rotation, r1 = FacePlayer(p1);
                 for (float t = 0; t < turnSeconds; t += Time.deltaTime)
                 {
@@ -192,6 +228,13 @@ namespace VXR.Story
             }
             else if (!gameObject.activeSelf && stopAt != null)
                 Appear(stopAt.position, FacePlayer(stopAt.position), readyTrigger);
+
+            // content option (no guns): he stands over the player a moment; the director then fades to the cell
+            if (GameSettings.AvoidGuns)
+            {
+                yield return new WaitForSeconds(gunFreeHoldSeconds);
+                yield break;
+            }
 
             // a word with the handler
             yield return new WaitForSeconds(0.4f);

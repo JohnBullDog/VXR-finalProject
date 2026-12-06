@@ -139,7 +139,7 @@ Each recording has a **file name**, so the audio maps straight onto the records 
 ### Prompt 5
 `VO_P5_Handler`
 
-> HANDLER: Last item. The termination order is in the back storage room, through the door behind the unit, on top of the old computer. Bring it here and play it.
+> HANDLER: Last item. The termination order is in the back storage room, through the door behind the unit, on top of the drawer. Bring it here and play it.
 
 #### Comply 5: "ORDER — TERMINATION"
 `REC_C5_TerminationOrder` (HANDLER, reading formally)

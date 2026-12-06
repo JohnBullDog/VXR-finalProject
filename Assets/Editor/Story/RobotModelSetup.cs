@@ -176,9 +176,35 @@ namespace VXR.EditorTools.Story
             Anim(StandPath, "Seated", 0, 1, true);
             foreach (var (path, clip, end) in ExtraAnimations())
             {
-                if (Ranges.TryGetValue(clip, out var r)) Anim(path, clip, r.first, r.last, end == AnimEnd.Loop, relative: true);
-                else Anim(path, clip, 0, -1, end == AnimEnd.Loop);
+                bool cycle = end == AnimEnd.Loop;
+                bool inPlace = cycle || clip == "Leap";   // walk/run cycles and the leap: the scripts move it forward
+                if (Ranges.TryGetValue(clip, out var r)) Anim(path, clip, r.first, r.last, cycle, relative: true, inPlace: inPlace);
+                else Anim(path, clip, 0, -1, cycle, inPlace: inPlace);
+                if (clip == "Stand") AddHold(path, StandStill);
             }
+        }
+
+        /// <summary>Standing still: the stand-up clip's last pose, held (after walking or running, instead of
+        /// replaying the whole stand-up from the chair).</summary>
+        public const string StandStill = "StandStill";
+
+        static void AddHold(string path, string holdName)
+        {
+            var m = (ModelImporter)AssetImporter.GetAtPath(path);
+            var clips = m.clipAnimations.ToList();
+            var src = clips[0];
+            var hold = new ModelImporterClipAnimation
+            {
+                name = holdName, takeName = src.takeName,
+                firstFrame = src.lastFrame - 1, lastFrame = src.lastFrame, loopTime = true, loopPose = false,
+                lockRootRotation = true, keepOriginalOrientation = true,
+                lockRootHeightY = true, keepOriginalPositionY = true,
+                lockRootPositionXZ = true, keepOriginalPositionXZ = false,   // centred, like the walk/run cycles
+            };
+            clips.RemoveAll(c => c.name == holdName);
+            clips.Add(hold);
+            m.clipAnimations = clips.ToArray();
+            m.SaveAndReimport();
         }
 
         static void Tex(string path, bool srgb, TextureImporterType type, int size)
@@ -200,7 +226,7 @@ namespace VXR.EditorTools.Story
             new System.Collections.Generic.Dictionary<string, (float first, float last)> { ["Run"] = (36f, 57f) };
 
         /// <summary>Humanoid clip, kept in place (root motion baked into the pose).</summary>
-        static void Anim(string path, string clipName, float first, float last, bool loop, bool relative = false)
+        static void Anim(string path, string clipName, float first, float last, bool loop, bool relative = false, bool inPlace = false)
         {
             var m = (ModelImporter)AssetImporter.GetAtPath(path);
             m.animationType = ModelImporterAnimationType.Human;
@@ -217,7 +243,16 @@ namespace VXR.EditorTools.Story
             src.loopPose = loop && relative;   // a cut-out cycle: blend its ends so the loop doesn't pop
             src.lockRootRotation = true;  src.keepOriginalOrientation = true;
             src.lockRootHeightY = true;   src.keepOriginalPositionY = true;
-            src.lockRootPositionXZ = true; src.keepOriginalPositionXZ = true;
+            if (inPlace)
+            {
+                // a walk/run cycle: its forward travel stays out of the pose (the Animator discards it; the story
+                // scripts move the robot along its path), centred on the body, so it steps on the spot. Baking it in
+                // made the body drift a stride ahead and snap back every cycle, and "original" put a cycle cut from
+                // the middle of a clip metres away from where the robot really is.
+                src.lockRootPositionXZ = false; src.keepOriginalPositionXZ = false;
+                src.loopPose = loop;
+            }
+            else { src.lockRootPositionXZ = true; src.keepOriginalPositionXZ = true; }
             m.clipAnimations = new[] { src };
             m.SaveAndReimport();
         }
@@ -288,6 +323,17 @@ namespace VXR.EditorTools.Story
                 var st = sm.AddState(clipName, new Vector3(620, 40 * row++));
                 st.motion = clip;
                 AnyTo(st, clipName, 0.25f, 0f);
+                if (clipName == "Stand")
+                {
+                    var still = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(x => x.name == StandStill);
+                    if (still != null)
+                    {
+                        c.AddParameter(StandStill, AnimatorControllerParameterType.Trigger);
+                        var ss = sm.AddState(StandStill, new Vector3(620, 40 * row++));
+                        ss.motion = still;
+                        AnyTo(ss, StandStill, 0.35f, 0f);
+                    }
+                }
                 if (end == AnimEnd.BackToSeated)
                 {
                     var back = st.AddTransition(seated);

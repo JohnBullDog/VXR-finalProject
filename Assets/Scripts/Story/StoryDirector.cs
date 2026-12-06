@@ -29,6 +29,9 @@ namespace VXR.Story
         public StoryRobot robot;
         [Tooltip("The agent for track endings with Agent Silences ticked (the Silenced ending).")]
         public StoryAgent agent;
+        [Tooltip("Content option (no guns): the scene the Silenced ending fades to after the agent's walk-up (the cell, with the execution order).")]
+        public string gunFreeEpilogueScene = "Cell";
+        public float gunFreeFadeSeconds = 2f;
         [Tooltip("The robot's break-out through the window, for track endings with Robot Breaks Out ticked (the Rampage ending).")]
         public RobotRampage rampage;
         [Tooltip("The robot clearing the table out of the side hallway's doorway, for track endings with Robot Clears The Way ticked (the Escape ending).")]
@@ -36,11 +39,18 @@ namespace VXR.Story
         [Tooltip("Lights-out event (blinks, flickers). Empty = the scene's one, if any.")]
         public LightsOut lightsOut;
         public ScreenFader fader;
-        [Tooltip("One firefly swarm per track (same order as the Track Story's tracks): when the player hasn't played a record " +
-                 "for a while, each gathers around its track's next record. Empty = no hint.")]
+        [Tooltip("One firefly swarm per track (same order as the Track Story's tracks): when the player switches the firefly " +
+                 "hint on while the story is waiting for a record, each gathers around its track's next record. Empty = no hint.")]
         public FireflyHint[] fireflies;
-        [Tooltip("Seconds without a record played (while the story waits for one) before the fireflies come.")]
+        [Tooltip("Unused: the fireflies come only when the player switches the hint on (they don't come back by themselves).")]
         public float fireflyHintSeconds = 90f;
+
+        [Header("Start")]
+        [Tooltip("The intro (and the first request) waits until the player is this close (metres, across the floor) to the " +
+                 "computer, or sits down. 0 = start straight away.")]
+        public float startWithinMetres = 2.5f;
+        [Tooltip("Where the player has to come to. Empty = the computer.")]
+        public Transform startArea;
         [Tooltip("Restart / Continue menu shown on black after a game over or an ending. Empty = a default one is made at runtime.")]
         public StoryEndMenu endMenu;
 
@@ -263,11 +273,11 @@ namespace VXR.Story
 
         PromptNode _lastPrompt;
 
-        void ShowEndMenu(bool gameOver)
+        void ShowEndMenu(bool gameOver, string label = null, string title = null, string text = null)
         {
             if (endMenu == null) endMenu = StoryEndMenu.CreateDefault();
             bool canContinue = gameOver && (trackStory != null ? _trackCanContinue : _lastPrompt != null);
-            endMenu.Show(gameOver, Restart, canContinue ? Continue : (System.Action)null);
+            endMenu.Show(gameOver, Restart, canContinue ? Continue : (System.Action)null, label, title, text);
         }
 
         /// <summary>Reloads the scene: the story starts again from Start.</summary>

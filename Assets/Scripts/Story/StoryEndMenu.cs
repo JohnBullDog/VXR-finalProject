@@ -50,7 +50,10 @@ namespace VXR.Story
 
         public bool IsShowing => _showing;
 
-        public void Show(bool gameOver, Action onRestart, Action onContinue)
+        /// <param name="label">Small line above the title (ENDING 1 / 3); empty = none.</param>
+        /// <param name="title">The ending's title; empty = GAME OVER / THE END.</param>
+        /// <param name="text">The closing passage under the title; empty = just the title and buttons.</param>
+        public void Show(bool gameOver, Action onRestart, Action onContinue, string label = null, string title = null, string text = null)
         {
             if (!_wired)
             {
@@ -61,7 +64,13 @@ namespace VXR.Story
             _onRestart = onRestart;
             _onContinue = onContinue;
             _cam = Camera.main;
-            if (titleText != null) titleText.text = gameOver ? gameOverTitle : endingTitle;
+            if (titleText != null) titleText.text = !string.IsNullOrEmpty(title) ? title : gameOver ? gameOverTitle : endingTitle;
+            LayOut(label, text);
+            if (titleText != null)
+            {
+                if (!_colored) { _colored = true; _deathColor = titleText.color; }
+                titleText.color = gameOver ? _deathColor : escapedColor;
+            }
             if (continueButton != null) continueButton.gameObject.SetActive(gameOver && onContinue != null);
 
             EnsureUiInput();
@@ -78,6 +87,87 @@ namespace VXR.Story
             }
             _showing = true;
             gameObject.SetActive(true);
+        }
+
+        // ---------------------------------------------------------------- the ending card (label + title + passage)
+
+        [Header("Ending card (made at runtime if empty)")]
+        public TMP_Text labelText;
+        public TMP_Text bodyText;
+        [Tooltip("Size of the menu while it shows an ending's passage (canvas units).")]
+        public Vector2 cardSize = new Vector2(1000, 800);
+
+        [Tooltip("Title colour for an ending you survive (game overs keep the title's own red).")]
+        public Color escapedColor = new Color(0.93f, 0.82f, 0.55f);
+        bool _colored;
+        Color _deathColor;
+
+        Vector2 _plainSize;
+        bool _measured;
+        (Vector2 min, Vector2 max) _titleAnchors, _buttonAnchors;
+        float _titleFont;
+
+        /// <summary>Plain (title + buttons) or the ending card (label, title, passage, buttons): a bigger panel, big type.</summary>
+        void LayOut(string label, string text)
+        {
+            var rt = canvas != null ? (RectTransform)canvas.transform : null;
+            var title = titleText != null ? titleText.rectTransform : null;
+            var buttons = restartButton != null ? restartButton.transform.parent as RectTransform : null;
+            if (rt == null || title == null) return;
+            if (!_measured)
+            {
+                _measured = true;
+                _plainSize = rt.sizeDelta;
+                _titleAnchors = (title.anchorMin, title.anchorMax);
+                if (buttons != null) _buttonAnchors = (buttons.anchorMin, buttons.anchorMax);
+                _titleFont = titleText.fontSize;
+            }
+            bool card = !string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(label);
+            if (card)
+            {
+                if (labelText == null) labelText = MakeText(title.parent, "Ending Label", 34, new Color(0.62f, 0.64f, 0.66f), FontStyles.Bold);
+                if (bodyText == null) bodyText = MakeText(title.parent, "Ending Text", 40, new Color(0.88f, 0.88f, 0.86f), FontStyles.Italic);
+            }
+            rt.sizeDelta = card ? cardSize : _plainSize;
+            if (labelText != null) { labelText.gameObject.SetActive(card && !string.IsNullOrEmpty(label)); labelText.text = label ?? ""; }
+            if (bodyText != null) { bodyText.gameObject.SetActive(card && !string.IsNullOrEmpty(text)); bodyText.text = text ?? ""; }
+            if (card)
+            {
+                Place(labelText != null ? labelText.rectTransform : null, 0.06f, 0.89f, 0.94f, 0.96f);
+                Place(title, 0.04f, 0.74f, 0.96f, 0.89f);
+                Place(bodyText != null ? bodyText.rectTransform : null, 0.09f, 0.27f, 0.91f, 0.72f);
+                Place(buttons, 0.12f, 0.05f, 0.88f, 0.22f);
+                titleText.enableAutoSizing = true; titleText.fontSizeMin = 40; titleText.fontSizeMax = 96;
+            }
+            else
+            {
+                title.anchorMin = _titleAnchors.min; title.anchorMax = _titleAnchors.max;
+                if (buttons != null) { buttons.anchorMin = _buttonAnchors.min; buttons.anchorMax = _buttonAnchors.max; }
+                titleText.enableAutoSizing = false; titleText.fontSize = _titleFont;
+            }
+        }
+
+        static void Place(RectTransform r, float x0, float y0, float x1, float y1)
+        {
+            if (r == null) return;
+            r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1);
+            r.offsetMin = r.offsetMax = Vector2.zero;
+        }
+
+        TMP_Text MakeText(Transform parent, string name, float size, Color color, FontStyles style)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            go.layer = MenuLayer;
+            var t = go.AddComponent<TextMeshProUGUI>();
+            if (titleText != null) t.font = titleText.font;
+            t.fontSize = size; t.color = color; t.fontStyle = style;
+            t.alignment = TextAlignmentOptions.Center;
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.enableAutoSizing = true; t.fontSizeMin = 26; t.fontSizeMax = size;
+            t.lineSpacing = 8f;
+            t.raycastTarget = false;
+            return t;
         }
 
         public void Hide()

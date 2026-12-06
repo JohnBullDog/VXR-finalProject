@@ -73,6 +73,25 @@ namespace VXR
             }
         }
 
+        const string AvoidGunsKey = "vxr.settings.avoidGuns";
+
+        /// <summary>
+        /// Content option for players who find guns distressing, asked in the cell briefing. On: the agent never shows
+        /// or fires his pistol, and the Silenced ending fades from his walk-up to the execution order in the cell
+        /// instead of the shot. Off by default.
+        /// </summary>
+        public static bool AvoidGuns
+        {
+            get => PlayerPrefs.GetInt(AvoidGunsKey, 0) == 1;
+            set
+            {
+                if (value == AvoidGuns) return;
+                PlayerPrefs.SetInt(AvoidGunsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+        }
+
         /// <summary>Fireflies gather around the next record when the player is stuck. Off by default.</summary>
         public static bool FireflyHints
         {

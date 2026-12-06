@@ -17,7 +17,7 @@ namespace VXR.EditorTools
     /// Also puts Cell first in the build settings. Run again to rebuild the scene from scratch.
     /// Batch: Unity.exe -batchmode -quit -projectPath . -executeMethod VXR.EditorTools.CellSetup.Batch
     /// </summary>
-    public static class CellSetup
+    public static partial class CellSetup
     {
         public const string ScenePath = "Assets/Scenes/Cell.unity";
         const string Dir = "Assets/Environment/Cell";
@@ -109,6 +109,7 @@ namespace VXR.EditorTools
 
             // ---- the TV
             var tv = BuildTv(log);
+            log.AppendLine(AddEpilogue(tv));
 
             // ---- player
             var rig = PlaceRig();

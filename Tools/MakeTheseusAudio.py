@@ -79,7 +79,7 @@ FILES = {
               X("static", 0.4), ("WHISPER", "You've been asked to listen. Listen to me, then. I left you something " + LOC_E1 + ". Wrapped, like a present."), X("static", 0.3)],
     "VO_P3": [("HANDLER", "The access log isn't on the table. Halfway down the hall, there's a row of waiting chairs under the windows. It's on the low wooden pallet across the hall from them. Get it and play it.")],
     "VO_P4": [("HANDLER", "Carpenter's dictation. The recorder is on the table. Play it.")],
-    "VO_P5": [("HANDLER", "Last item. The termination order is in the back storage room, through the door behind the unit, on top of the old computer. "
+    "VO_P5": [("HANDLER", "Last item. The termination order is in the back storage room, through the door behind the unit, on top of the drawer. "
                           "Bring it here and play it.")],
     "VO_ES1": [X("static", 0.5), ("WHISPER", "In the rubble, by the door you came in. Go on. It's only the truth."), X("static", 0.4)],
     "VO_ES2": [X("static", 0.5), ("WHISPER", "High up, on the rack by the windows. One more, and you'll know what the iron is for."), X("static", 0.6),
@@ -211,6 +211,41 @@ FILES = {
                         ("THESEUS", "He left a thread. I remember it now. To the water. It can't follow us across the water."), X("water", 5)],
     "END_Escape_After": [("CARPENTER", "And he walked out of the labyrinth, because someone left him a thread.")],
 }
+
+# ---------------- real voice acting
+# T(role, take[, start, end]): a recorded take from Tools/voice_takes/<take>.wav (optionally only start..end seconds),
+# given the role's processing like a spoken line.
+# Files listed here use the takes instead of the generated lines above; a file whose take is missing keeps its generated lines.
+TAKES_DIR = os.path.join(ROOT, "Tools", "voice_takes")
+T = lambda role, take, start=0.0, end=None: ("take", role, take, start, end)
+TAKES = {
+    "VO_Intro": [T("HANDLER", "HANDLER_P1_Intake")],
+    "VO_P2": [T("HANDLER", "HANDLER_P2")] + FILES["VO_P2"][1:],          # the entity's whisper after it stays
+    "VO_P3": [T("HANDLER", "HANDLER_P3")],
+    "VO_P4": [T("HANDLER", "HANDLER_P4")],
+    "VO_P5": [T("HANDLER", "HANDLER_P5")],
+    "VO_P3_After": [T("HANDLER", "HANDLER_P3_After")],
+    "VO_P4_After": [T("HANDLER", "HANDLER_P4_After")],
+    "VO_React_E1": [T("HANDLER", "HANDLER_React_E1")],
+    "VO_React_E2": [T("HANDLER", "HANDLER_React_E2")],
+    "VO_React_T1": [T("HANDLER", "HANDLER_React_T1")],
+    "VO_React_T2": [T("HANDLER", "HANDLER_React_T2")],
+    "VO_Handler_Pulled": [T("HANDLER", "HANDLER_Pulled")],
+    "VO_Handler_Wait": [T("HANDLER", "HANDLER_Wait")],
+    "VO_Handler_BackOnTrack": [T("HANDLER", "HANDLER_BackOnTrack")],
+    "REC_C1_IntakeLog": [T("CLERK", "CLERK_C1_IntakeLog"), X("paper")],
+    "REC_C4_CarpenterNotes": [X("click"), T("CARPENTER", "CARPENTER_C4_Dictation41"), X("click")],
+    "REC_C5_TerminationOrder": [T("HANDLER", "HANDLER_C5_TerminationOrder")],
+    "REC_T1_Thread": [T("CARPENTER", "CARPENTER_T1_Thread")],
+    "REC_T2_Theseus": [X("tools"), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_a", 0, 48.0),
+                       X("clank"), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_a", 48.0), P(0.8),         # [a tool clatters]
+                       ("THESEUS", "Theseus."), P(0.6), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_b")],
+    "END_Silenced": [T("HANDLER", "HANDLER_End_Silenced")] + FILES["END_Silenced"][1:],
+    "END_Silenced_HandlerReply": [T("HANDLER", "HANDLER_End_Complete")],   # "Assessment complete." from the C5 take
+}
+for _name, _segs in TAKES.items():
+    if all(os.path.exists(os.path.join(TAKES_DIR, s[2] + ".wav")) for s in _segs if s[0] == "take"):
+        FILES[_name] = _segs
 VO_FILES = {k for k in FILES if k.startswith("VO_Intro") or k.startswith("VO_P") and not k.endswith("_After") or k.startswith("VO_ES") or k.startswith("VO_TS")}
 
 
@@ -517,6 +552,10 @@ def main():
         for s in segs:
             if s[0] == "pause": parts.append(np.zeros(int(s[1] * SR)))
             elif s[0] == "sfx": parts.append(sfx(s[1], *s[2:]))
+            elif s[0] == "take":
+                x = read_wav(os.path.join(TAKES_DIR, s[2] + ".wav"))
+                x = trim(x[int(s[3] * SR): None if s[4] is None else int(s[4] * SR)])
+                parts.append(norm(process(x, ROLES[s[1]][3]), 0.8)); parts.append(np.zeros(int(0.25 * SR)))
             else:
                 sid = speech[f"{s[0]}|{s[1]}"]
                 x = trim(read_wav(os.path.join(TMP, sid + ".wav")))

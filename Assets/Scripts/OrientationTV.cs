@@ -13,8 +13,11 @@ namespace VXR
     /// <summary>
     /// The cell TV (first scene): plays the AAD orientation, one clip per section, then offers Continue (to the hallway)
     /// and Replay. After the movement section it stops until the player picks Teleport or Smooth on the panel under the
-    /// screen (with the comfort vignette switch), which sets <see cref="GameSettings"/>; the pause menu can change both
-    /// later. Point a controller at a button and pull the trigger.
+    /// screen (with the comfort vignette switch), then answers the content question (are guns distressing?), which set
+    /// <see cref="GameSettings"/>; the pause menu can change them later. Point a controller at a button and pull the trigger.
+    ///
+    /// Also the gun-free Silenced ending: when the hallway loads this scene with <see cref="Epilogue"/> set, there's no
+    /// briefing; the player is back in the cell with a last meal on the desk and the execution order on the TV.
     /// Built by VXR > Cell > Build Cell Scene; the clips come from Tools/MakeCellOrientation.py.
     /// </summary>
     public class OrientationTV : MonoBehaviour
@@ -35,6 +38,24 @@ namespace VXR
         public Button continueButton, replayButton;
         [Tooltip("Shown once the player has finished the briefing before: jumps to Continue.")]
         public Button skipButton;
+        [Tooltip("Content question after the movement choice: are guns distressing? (GameSettings.AvoidGuns). Made at runtime if empty.")]
+        public GameObject gunPanel;
+        public Button gunYesButton, gunNoButton;
+
+        [Header("Gun-free Silenced ending (epilogue)")]
+        [Tooltip("The execution order, shown on the TV (a still; it holds its last frame).")]
+        public VideoClip courtOrderClip;
+        [Tooltip("The last meal on the desk (inactive until the epilogue).")]
+        public GameObject lastMeal;
+        [Tooltip("Where the player stands for the epilogue (its forward = where they face).")]
+        public Transform epilogueStart;
+        [Tooltip("Seconds in the cell before the ending screen.")]
+        public float epilogueSeconds = 18f;
+        public float epilogueFadeInSeconds = 2.5f;
+
+        /// <summary>What the gun-free Silenced ending shows at its end. Set by the Story Director just before it loads this scene.</summary>
+        public class EpilogueRequest { public string label, title, text, restartScene; }
+        public static EpilogueRequest Epilogue;
 
         [Header("Continue")]
         public string nextScene = "Hallway";
@@ -45,7 +66,7 @@ namespace VXR
         static readonly Color Picked = new Color(0.3f, 0.55f, 0.35f), Idle = new Color(0.16f, 0.18f, 0.18f);
 
         VideoPlayer _vp;
-        bool _clipDone, _chosen, _leaving;
+        bool _clipDone, _chosen, _gunChosen, _leaving;
         Coroutine _run;
 
         void Start()
@@ -59,6 +80,11 @@ namespace VXR
             if (continueButton) continueButton.onClick.AddListener(Continue);
             if (replayButton) replayButton.onClick.AddListener(Replay);
             if (skipButton) skipButton.onClick.AddListener(Skip);
+            if (gunPanel == null && canvas != null) CreateGunPanel(this);
+            if (gunYesButton) gunYesButton.onClick.AddListener(() => ChooseGuns(true));
+            if (gunNoButton) gunNoButton.onClick.AddListener(() => ChooseGuns(false));
+            Show(gunPanel, false);
+            if (Epilogue != null) { var e = Epilogue; Epilogue = null; _leaving = true; StartCoroutine(RunEpilogue(e)); return; }
             Replay();
         }
 
@@ -79,7 +105,7 @@ namespace VXR
 
         IEnumerator Run(int from)
         {
-            Show(choicePanel, false); Show(endPanel, false);
+            Show(choicePanel, false); Show(endPanel, false); Show(gunPanel, false);
             if (skipButton) skipButton.gameObject.SetActive(PlayerPrefs.GetInt(SeenKey, 0) == 1);
             if (from == 0 && startDelay > 0f) yield return new WaitForSeconds(startDelay);
             for (int i = from; clips != null && i < clips.Length; i++)
@@ -96,6 +122,15 @@ namespace VXR
                     Show(choicePanel, true);
                     while (!_chosen) yield return null;
                     Show(choicePanel, false);
+                    // the content question
+                    if (gunPanel != null)
+                    {
+                        _gunChosen = false;
+                        RefreshGuns();
+                        Show(gunPanel, true);
+                        while (!_gunChosen) yield return null;
+                        Show(gunPanel, false);
+                    }
                 }
             }
             ShowEnd();
@@ -115,6 +150,54 @@ namespace VXR
             GameSettings.SmoothMotion = smooth;
             RefreshChoice();
             _chosen = true;
+        }
+
+        void ChooseGuns(bool avoid)
+        {
+            GameSettings.AvoidGuns = avoid;
+            RefreshGuns();
+            _gunChosen = true;
+        }
+
+        void RefreshGuns()
+        {
+            bool avoid = GameSettings.AvoidGuns;
+            Tint(gunYesButton, avoid); Tint(gunNoButton, !avoid);
+        }
+
+        // ---------------------------------------------------------------- gun-free Silenced ending
+
+        IEnumerator RunEpilogue(EpilogueRequest e)
+        {
+            Show(choicePanel, false); Show(endPanel, false); Show(gunPanel, false);
+            if (skipButton) skipButton.gameObject.SetActive(false);
+            if (fader != null) yield return fader.FadeOut(0f);
+            if (lastMeal != null) lastMeal.SetActive(true);
+            yield return null; yield return null;   // let the headset pose arrive before placing the player
+            PlacePlayer();
+            if (screen != null && courtOrderClip != null) screen.PlayVideo(courtOrderClip, false);
+            yield return new WaitForSeconds(0.6f);
+            if (fader != null) yield return fader.FadeIn(epilogueFadeInSeconds);
+            yield return new WaitForSeconds(epilogueSeconds);
+            if (fader != null) yield return fader.FadeOut(2f);
+            if (screen != null) screen.TurnOff();
+            var menu = FindFirstObjectByType<Story.StoryEndMenu>(FindObjectsInactive.Include);
+            if (menu == null) menu = Story.StoryEndMenu.CreateDefault();
+            string again = string.IsNullOrEmpty(e.restartScene) ? nextScene : e.restartScene;
+            menu.Show(true, () => { menu.Hide(); SceneManager.LoadScene(again); }, null, e.label, e.title, e.text);
+        }
+
+        void PlacePlayer()
+        {
+            if (epilogueStart == null) return;
+            var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null || origin.Camera == null) return;
+            var fwd = Vector3.ProjectOnPlane(origin.Camera.transform.forward, Vector3.up);
+            var want = Vector3.ProjectOnPlane(epilogueStart.forward, Vector3.up);
+            if (fwd.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f)
+                origin.RotateAroundCameraUsingOriginUp(Vector3.SignedAngle(fwd, want, Vector3.up));
+            var cam = origin.Camera.transform.position;
+            origin.transform.position += new Vector3(epilogueStart.position.x - cam.x, 0f, epilogueStart.position.z - cam.z);
         }
 
         void RefreshChoice()
@@ -202,10 +285,35 @@ namespace VXR
             tv.skipButton = MakeButton(rt, "Skip briefing", new Vector2(0.62f, 0.0f), new Vector2(1f, 0.2f), out var st);
             st.fontSize = 40;
 
+            CreateGunPanel(tv);
+
             foreach (var t in cgo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;   // UI
             choice.gameObject.SetActive(false);
             end.gameObject.SetActive(false);
             tv.skipButton.gameObject.SetActive(false);
+        }
+
+        /// <summary>The content question (are guns distressing?), on the TV panel's canvas. Starts hidden.</summary>
+        public static void CreateGunPanel(OrientationTV tv)
+        {
+            if (tv.canvas == null) return;
+            var rt = (RectTransform)tv.canvas.transform;
+            var panel = Child(rt, "Gun Content Choice"); Stretch(panel);
+            panel.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.05f, 0.04f, 0.9f);
+            Label(panel, "Prompt", "CONTENT OPTION", 46, new Vector2(0, 0.80f), new Vector2(1, 0.97f));
+            Label(panel, "Question", "Are guns triggering for you?\n<size=34>If yes, the game leaves out every gun and gunshot.</size>",
+                  46, new Vector2(0.03f, 0.47f), new Vector2(0.97f, 0.80f));
+            tv.gunYesButton = MakeButton(panel, "Yes, leave them out", new Vector2(0.04f, 0.14f), new Vector2(0.56f, 0.44f), out var yl);
+            yl.fontSize = 44;
+            tv.gunNoButton = MakeButton(panel, "No", new Vector2(0.60f, 0.14f), new Vector2(0.96f, 0.44f), out _);
+            var note = Child(panel, "Note");
+            note.anchorMin = new Vector2(0, 0.0f); note.anchorMax = new Vector2(1, 0.12f); note.offsetMin = note.offsetMax = Vector2.zero;
+            var nt = note.gameObject.AddComponent<TextMeshProUGUI>();
+            nt.text = "You can change this later in the pause menu."; nt.fontSize = 26; nt.fontStyle = FontStyles.Italic;
+            nt.alignment = TextAlignmentOptions.Center; nt.color = new Color(0.62f, 0.66f, 0.62f);
+            foreach (var t in panel.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;   // UI
+            tv.gunPanel = panel.gameObject;
+            panel.gameObject.SetActive(false);
         }
 
         static void Label(RectTransform parent, string name, string text, float size, Vector2 min, Vector2 max)

@@ -175,14 +175,14 @@ def videos():
                      "INTERVIEW THE CONTAINED UNIT. DETERMINE ITS NATURE. ASSESS ITS THREAT LEVEL.\n"
                      "SUBJECT WILL FULFILL ALL REQUESTS AS GIVEN.")
     req = lambda n, body: terminal(f"REQUEST {n}", body)
-    make_video("Prompt_Intro", vo("VO_Intro"), [(order, 15.0), (req(1, "Play the INTAKE LOG.\n\nLocation: the table."), 0)])
+    make_video("Prompt_Intro", vo("VO_Intro"), [(order, 5.0), (req(1, "Play the INTAKE LOG.\n\nLocation: the table."), 0)])
     make_video("Prompt_C2", vo("VO_P2"), [(req(2, "Play the RECOVERY TEAM's recording.\n\nLocation: the table."), 6.0),
                                            (entity_card("I left you something by the doorway to the hall. Wrapped, like a present.", "everything I say is true"), 9.0),
                                            (terminal("REQUEST 2", "Play the RECOVERY TEAM's recording.\n\nLocation: the table.", ghost=gift_icon()), 0)])
     make_video("Prompt_C3", vo("VO_P3"), [(req(3, "Play the ACCESS LOG.\n\nLocation: the low wooden pallet across the hall from the waiting chairs, halfway down the hall."), 0)])
     make_video("Prompt_C4", vo("VO_P4"), [(req(4, "Play CARPENTER'S DICTATION.\n\nLocation: the table."), 0)])
     make_video("Prompt_C5", vo("VO_P5"), [(req(5, "Play the TERMINATION ORDER.\n\nLocation: the back storage room, through the door behind the unit, "
-                                                  "on top of the old computer."), 0)])
+                                                  "on top of the drawer."), 0)])
     make_video("Prompt_E2", vo("VO_ES1"), [(entity_card("In the rubble, by the door you came in.", "it's only the truth"), 0)])
     make_video("Prompt_E3", vo("VO_ES2"), [(entity_card("High up, on the rack by the windows.", "one more, and you'll know what the iron is for"), 8.0),
                                            (glitch(truth_card(0.0, "...don't... ...thread... follow the..."), 1.0), 3.0),

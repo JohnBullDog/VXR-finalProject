@@ -32,7 +32,7 @@ namespace VXR.EditorTools.Story
             new Rec { key = "C2", title = "Recovery - Team 2 Bodycam",   audio = "REC_C2_SceneRecording",    xz = new Vector2(-0.14f, 23.50f), where = "the table" },
             new Rec { key = "C3", title = "Access Log - Core",           audio = "REC_C3_AccessLog",         xz = new Vector2(0.90f, 17.00f),  where = "the low wooden pallet across the hall from the waiting chairs, halfway down the hall" },
             new Rec { key = "C4", title = "Carpenter - Dictation 41",    audio = "REC_C4_CarpenterNotes",    xz = new Vector2(0.10f, 23.62f),  where = "the table" },
-            new Rec { key = "C5", title = "Order - Termination",         audio = "REC_C5_TerminationOrder",  xz = new Vector2(-0.90f, 29.80f), where = "the back storage room, on top of the old computer" },
+            new Rec { key = "C5", title = "Order - Termination",         audio = "REC_C5_TerminationOrder",  xz = new Vector2(-0.99f, 31.70f), where = "the back storage room, on top of the drawer against the back wall" },
             new Rec { key = "E1", title = "A Gift for the Family",       audio = "REC_E1_AGiftForTheFamily", xz = new Vector2(1.90f, 21.10f),  where = "the server rack by the doorway to the hall (on the way to Comply 3)" },
             new Rec { key = "E2", title = "He Paid",                     audio = "REC_E2_HePaid",            xz = new Vector2(-0.50f, 5.50f),  where = "the rubble by the entrance" },
             new Rec { key = "E3", title = "What the Iron Is For",        audio = "REC_E3_WhatTheIronIsFor",  xz = new Vector2(-3.30f, 11.10f), where = "the top of the tall server rack by the windows" },
@@ -174,7 +174,8 @@ namespace VXR.EditorTools.Story
                     },
                     // the AAD agent comes through the blinks of the lights (VXR > Story > Set Up Agent And Lights Out)
                     ending = new TrackEnding { name = "Ending: Silenced", line = A("END_Silenced"), speaker = EndingSpeaker.Computer, fadeSeconds = 1.5f, gameOver = true,
-                                               agentSilences = true },
+                                               agentSilences = true,
+                                               screenLabel = EndingScreens.Silenced.label, screenTitle = EndingScreens.Silenced.title, screenText = EndingScreens.Silenced.text },
                 },
                 new StoryTrack
                 {
@@ -188,7 +189,8 @@ namespace VXR.EditorTools.Story
                     },
                     ending = new TrackEnding { name = "Ending: Rampage", line = A("END_Rampage_Line"), speaker = EndingSpeaker.Robot,
                                                robotAnimation = "Stand", robotBreaksOut = true,   // out through the window (RobotRampage)
-                                               afterFade = A("END_Rampage_After"), fadeSeconds = 1.5f, gameOver = true },
+                                               afterFade = A("END_Rampage_After"), fadeSeconds = 1.5f, gameOver = true,
+                                               screenLabel = EndingScreens.Rampage.label, screenTitle = EndingScreens.Rampage.title, screenText = EndingScreens.Rampage.text },
                 },
                 new StoryTrack
                 {
@@ -203,7 +205,8 @@ namespace VXR.EditorTools.Story
                     ending = new TrackEnding { name = "Ending: Escape", line = A("END_Escape_Line"), speaker = EndingSpeaker.Robot,
                                                robotAnimation = "Stand", afterFade = A("END_Escape_After"), fadeSeconds = 3f, gameOver = false,
                                                flickerLightsSeconds = 1.6f,     // "the lights flicker hard"
-                                               robotClearsWay = true },        // shoves the table out of the side hallway (EscapeWay)
+                                               robotClearsWay = true,          // shoves the table out of the side hallway (EscapeWay)
+                                               screenLabel = EndingScreens.Theseus.label, screenTitle = EndingScreens.Theseus.title, screenText = EndingScreens.Theseus.text },
                 },
             };
             EditorUtility.SetDirty(story);
@@ -218,7 +221,7 @@ namespace VXR.EditorTools.Story
         }
 
         /// <summary>Drops the disc onto whatever is under (x, z), lying on the surface, label side up.</summary>
-        static string PlaceOnSurface(GameObject go, Mesh mesh, Vector2 xz, List<GameObject> ignore)
+        internal static string PlaceOnSurface(GameObject go, Mesh mesh, Vector2 xz, List<GameObject> ignore)
         {
             Vector3 s = Vector3.Scale(mesh.bounds.size, go.transform.localScale);
             Vector3 n = s.x <= s.y && s.x <= s.z ? Vector3.right : s.y <= s.z ? Vector3.up : Vector3.forward;   // disc's face normal (local)
