@@ -297,6 +297,36 @@ def comb(x, ms, fb=0.5):
 def norm(x, peak=0.9):
     return x / (np.max(np.abs(x)) + 1e-9) * peak
 
+# Every voice line (generated or an actor's take) is levelled to the same loudness: the speech level the generated
+# voices have always had (-19 dB RMS over the frames that have speech in them), so recorded takes, which have big
+# peaks and sound quiet when matched by peak, play as loud as the TTS. A limiter keeps the peaks under the ceiling.
+VOICE_LEVEL_DB = -19.0
+CEILING = 0.95
+
+def speech_db(x):
+    n = int(0.05 * SR)
+    f = x[:len(x) // n * n].reshape(-1, n)
+    if len(f) == 0: return -99.0
+    r = np.sqrt((f ** 2).mean(1) + 1e-12)
+    a = r[20 * np.log10(r) > -45]
+    return 20 * np.log10(np.sqrt((a ** 2).mean())) if len(a) else -99.0
+
+def limit(x, ceiling=CEILING, release_ms=80):
+    """Peak limiter: turns the signal down around peaks above the ceiling (5 ms lookahead, smooth release)."""
+    a = np.abs(x)
+    look = int(0.005 * SR)
+    pk = np.array([a[max(0, i - look): i + look + 1].max() for i in range(0, len(a), look)])
+    g = np.minimum(1.0, ceiling / (pk + 1e-9))
+    rel = np.exp(-look / (release_ms / 1000 * SR))
+    for i in range(1, len(g)): g[i] = min(g[i], 1 - (1 - g[i - 1]) * rel)
+    for i in range(len(g) - 2, -1, -1): g[i] = min(g[i], 1 - (1 - g[i + 1]) * rel)
+    gain = np.interp(np.arange(len(x)), np.arange(len(g)) * look, g)
+    return np.clip(x * gain, -ceiling, ceiling)
+
+def level(x, db=VOICE_LEVEL_DB):
+    """One voice line at the common voice loudness."""
+    return limit(x * 10 ** ((db - speech_db(x)) / 20))
+
 def process(x, kind, kokoro=False):
     if kind == "computer":
         return band(x, 180, 5500) * 1.0
@@ -500,8 +530,9 @@ def read_wav(path):
         x = np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x)
     return x
 
-def write_wav(path, x, peak=0.9):
-    x = norm(x, peak)
+def write_wav(path, x, peak=0.9, keep_level=False):
+    """keep_level: leave the level as it is (voice files, already levelled), only pulling peaks under the ceiling."""
+    x = limit(x) if keep_level else norm(x, peak)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
@@ -555,15 +586,16 @@ def main():
             elif s[0] == "take":
                 x = read_wav(os.path.join(TAKES_DIR, s[2] + ".wav"))
                 x = trim(x[int(s[3] * SR): None if s[4] is None else int(s[4] * SR)])
-                parts.append(norm(process(x, ROLES[s[1]][3]), 0.8)); parts.append(np.zeros(int(0.25 * SR)))
+                parts.append(level(process(x, ROLES[s[1]][3]))); parts.append(np.zeros(int(0.25 * SR)))
             else:
                 sid = speech[f"{s[0]}|{s[1]}"]
                 x = trim(read_wav(os.path.join(TMP, sid + ".wav")))
-                parts.append(norm(process(x, ROLES[s[0]][3], kokoro=sid in kokoro_ids), 0.8)); parts.append(np.zeros(int(0.25 * SR)))
+                parts.append(level(process(x, ROLES[s[0]][3], kokoro=sid in kokoro_ids))); parts.append(np.zeros(int(0.25 * SR)))
         x = np.concatenate([np.zeros(int(0.15 * SR))] + parts + [np.zeros(int(0.3 * SR))])
         dest = os.path.join(VO if name in VO_FILES else OUT, name + ".wav")
-        write_wav(dest, x)
-        print(f"{name}: {len(x) / SR:.1f} s{'  (screen)' if name in VO_FILES else ''}")
+        voiced = any(s[0] == "take" or s[0] in ROLES for s in segs)   # sound-effect-only files keep peak normalising
+        write_wav(dest, x, keep_level=voiced)
+        print(f"{name}: {len(x) / SR:.1f} s, speech {speech_db(x):.1f} dB{'  (screen)' if name in VO_FILES else ''}")
     if not only:
         write_wav(os.path.join(OUT, "MUSIC_OutOfOrder.wav"), music(), 0.7)
         print("MUSIC_OutOfOrder")
