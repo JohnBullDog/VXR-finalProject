@@ -47,6 +47,10 @@ namespace VXR.Story
         public float jumpscareDistance = 1.8f;
         [Tooltip("How far a spot may be from the wanted distance.")]
         public float distanceTolerance = 0.6f;
+        [Tooltip("It avoids this many of its last spots (when there is anywhere else to go).")]
+        public int rememberSpots = 4;
+        [Tooltip("A spot this close to one of its last spots counts as the same place (metres).")]
+        public float sameSpotRadius = 1.2f;
 
         [Header("Timing (seconds)")]
         [Tooltip("Random wait (seconds) after the story starts before it first appears.")]
@@ -381,6 +385,7 @@ namespace VXR.Story
 
         void Appear(Vector3 floorPoint)
         {
+            Remember(floorPoint);
             _spot = floorPoint;
             _floorY = floorPoint.y;
             model.position = floorPoint;
@@ -448,6 +453,13 @@ namespace VXR.Story
 
         static Vector3 ChestOf(Vector3 floorPoint) => floorPoint + Vector3.up * 1.1f;
 
+        readonly List<Vector3> _recent = new List<Vector3>();
+
+        /// <summary>
+        /// A dark floor point out of the player's view, in their room, about <paramref name="distance"/> away; never one
+        /// of its last few spots if anywhere else will do. When nothing is that far out (a small room), any of the
+        /// farthest good spots closer in, at random.
+        /// </summary>
         bool FindSpot(float distance, out Vector3 spot, float tolerance = -1f)
         {
             spot = default;
@@ -460,32 +472,55 @@ namespace VXR.Story
             {
                 float tol = tolerance * (pass + 1);
                 foreach (var p in spawnPoints)
-                {
-                    float d = Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(head.x, 0f, head.z));
-                    if (Mathf.Abs(d - distance) > tol) continue;
-                    if (!InRoom(room, p)) continue;
-                    if (SpotVisible(p)) continue;
-                    if (!InTheOpen(p)) continue;
-                    if (!Dark(p)) continue;
-                    picks.Add(p);
-                }
+                    if (Mathf.Abs(FlatDistance(p, head) - distance) <= tol && Good(p, room)) picks.Add(p);
             }
-            if (picks.Count == 0 && distance > jumpscareDistance)
+            // not where it has just been
+            picks = picks.FindAll(p => !NearRecent(p, _recent.Count));
+            if (picks.Count < 3 && distance > jumpscareDistance)
             {
-                // nothing that far out (a small room, say): the nearest good spot closer in
-                float best = float.MaxValue;
+                // little or nothing new that far out (a small room): add the farthest good spots closer in
+                var closer = new List<(Vector3 p, float d)>();
                 foreach (var p in spawnPoints)
                 {
-                    float d = Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(head.x, 0f, head.z));
-                    if (d < jumpscareDistance || d > distance || distance - d >= best || !InRoom(room, p)) continue;
-                    if (SpotVisible(p) || !InTheOpen(p) || !Dark(p)) continue;
-                    best = distance - d; spot = p;
+                    float d = FlatDistance(p, head);
+                    if (d >= jumpscareDistance && d <= distance && !NearRecent(p, _recent.Count) && !picks.Contains(p) && Good(p, room)) closer.Add((p, d));
                 }
-                return best < float.MaxValue;
+                float far = 0f;
+                foreach (var c in closer) far = Mathf.Max(far, c.d);
+                foreach (var c in closer) if (c.d >= far - approachStep) picks.Add(c.p);
+            }
+            if (picks.Count == 0)
+            {
+                // everywhere good is somewhere it has just been: anywhere but the very last spot
+                foreach (var p in spawnPoints)
+                {
+                    float d = FlatDistance(p, head);
+                    if (d >= Mathf.Min(jumpscareDistance, distance - tolerance) && d <= distance + tolerance && !NearRecent(p, 1) && Good(p, room)) picks.Add(p);
+                }
             }
             if (picks.Count == 0) return false;
             spot = picks[Random.Range(0, picks.Count)];
             return true;
+        }
+
+        /// <summary>Where it has been (coming back to the same spot after a passing light doesn't count twice).</summary>
+        void Remember(Vector3 floorPoint)
+        {
+            if (_recent.Count > 0 && (_recent[_recent.Count - 1] - floorPoint).sqrMagnitude < 1e-4f) return;
+            _recent.Add(floorPoint);
+            while (_recent.Count > Mathf.Max(1, rememberSpots)) _recent.RemoveAt(0);
+        }
+
+        bool Good(Vector3 p, int room) => InRoom(room, p) && !SpotVisible(p) && InTheOpen(p) && Dark(p);
+
+        static float FlatDistance(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+        /// <summary>Within <see cref="sameSpotRadius"/> of one of its last <paramref name="last"/> spots?</summary>
+        bool NearRecent(Vector3 p, int last)
+        {
+            for (int i = Mathf.Max(0, _recent.Count - last); i < _recent.Count; i++)
+                if (FlatDistance(p, _recent[i]) < sameSpotRadius) return true;
+            return false;
         }
 
         /// <summary>The room the player is in (index into <see cref="rooms"/>), the nearest if between two; -1 = no rooms set.</summary>
