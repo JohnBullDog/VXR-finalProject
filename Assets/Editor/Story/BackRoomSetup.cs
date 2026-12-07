@@ -145,6 +145,9 @@ namespace VXR.EditorTools
                 c.transform.SetPositionAndRotation(src.position + new Vector3(0f, 0f, dz), src.rotation);
             }
 
+            // ---- the decorations from the team (placed by them in SampleScene at back-room coordinates)
+            var decorations = Decorations(root);
+
             // ---- the mannequin: just inside the glass door, to the left of the way in and facing it, so walking in brings
             // the player within reach and it falls on them; after that it moves about the room while unseen
             float doorLeft = -1.87f;   // Door_01.002's left edge
@@ -155,7 +158,7 @@ namespace VXR.EditorTools
             var rng = new System.Random(41);
             var debris = new[] { "Plankwood", "Block", "Concrete" }
                 .SelectMany(p => hallway.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith(p)).Take(12)).ToList();
-            var keepOut = new List<Bounds> { Bounds(drawer), Bounds(desk), Bounds(stool), Bounds(rack1), Bounds(mannequin),
+            var keepOut = new List<Bounds> { Bounds(drawer), Bounds(desk), Bounds(stool), Bounds(rack1), Bounds(mannequin), Bounds(decorations[2]),
                                             new Bounds(new Vector3(-1.04f, floor, 27.6f), new Vector3(2.0f, 2f, 2.0f)) };   // the way in
             int placed = 0;
             for (int i = 0; i < 60 && placed < 14; i++)
@@ -280,6 +283,55 @@ namespace VXR.EditorTools
             cm.fallClip = AssetDatabase.LoadAssetAtPath<AudioClip>(MannequinAudio + "/SFX_MannequinFall.wav");
             Note($"mannequin at {Bounds(go).center:F2}, size {Bounds(go).size:F2}, fall sound {(cm.fallClip ? "ok" : "MISSING")}, see-through {cm.seeThrough.Length}");
             return go;
+        }
+
+        /// <summary>The fish-bone plaque (left wall), fish trophy (on the desk) and robot velociraptor head (floor by the
+        /// drawer), at the places a teammate gave them in SampleScene. Lit by the light probes (the .glb files have no
+        /// lightmap UVs); static so the head's 979 pieces batch into a few draw calls; the head gets a box collider so
+        /// the mannequin doesn't move into it and the player doesn't walk through it.</summary>
+        static GameObject[] Decorations(Transform root)
+        {
+            var list = new (string file, Vector3 pos, Quaternion rot, float scale)[]
+            {
+                ("fish_bone_wall_decoration", new Vector3(-4.23f, 1.009f, 28.497f), new Quaternion(0f, 0.7089113f, 0f, 0.705297649f), 1.9122f),
+                ("fish_trophy", new Vector3(-3.9198f, -0.174f, 30.413f), new Quaternion(-0.258392841f, -0.6563698f, 0.6595436f, -0.259642273f), -0.005711734f),
+                ("the_head_of_a_velociraptor_robot", new Vector3(-0.244f, -0.964f, 31.8f), new Quaternion(-0.33163175f, 0.624516249f, 0.62451607f, 0.33163175f), 2.40906978f),
+            };
+            var made = new GameObject[list.Length];
+            for (int i = 0; i < list.Length; i++)
+            {
+                var (file, pos, rot, scale) = list[i];
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Environment/BackRoom/{file}.glb");
+                if (!asset) throw new System.Exception($"{file}.glb didn't import (is the glTFast package installed?)");
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, root);
+                go.transform.SetLocalPositionAndRotation(pos, rot);
+                go.transform.localScale = Vector3.one * scale;
+                int verts = 0, n = 0;
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic);
+                    if (r is MeshRenderer mr) mr.receiveGI = ReceiveGI.LightProbes;
+                    r.lightProbeUsage = LightProbeUsage.BlendProbes;
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                    var mf = r.GetComponent<MeshFilter>();
+                    if (mf && mf.sharedMesh) verts += mf.sharedMesh.vertexCount;
+                    n++;
+                }
+                foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, GameObjectUtility.GetStaticEditorFlags(t.gameObject) | StaticEditorFlags.BatchingStatic);
+                if (file.Contains("velociraptor"))
+                {
+                    var b = Bounds(go);
+                    var box = new GameObject("Collider").AddComponent<BoxCollider>();
+                    box.transform.SetParent(root, false);
+                    box.transform.position = b.center;
+                    box.size = b.size;
+                    box.transform.SetParent(go.transform, true);
+                }
+                made[i] = go;
+                Note($"{file}: {n} renderers, {verts} vertices, at {Bounds(go).center:F2} size {Bounds(go).size:F2}");
+            }
+            return made;
         }
 
         static void ImportDrawer()
