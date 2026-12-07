@@ -26,9 +26,13 @@ namespace VXR.EditorTools
             int code = 0;
             try
             {
-                var scene = EditorSceneManager.OpenScene("Assets/Scenes/Hallway.unity");
-                Debug.Log("[Settings] " + Run());
-                EditorSceneManager.SaveScene(scene);
+                foreach (var path in new[] { "Assets/Scenes/Hallway.unity", "Assets/Scenes/Cell.unity" })
+                {
+                    if (!System.IO.File.Exists(path)) continue;
+                    var scene = EditorSceneManager.OpenScene(path);
+                    Debug.Log($"[Settings] {path}: " + Run());
+                    EditorSceneManager.SaveScene(scene);
+                }
                 AssetDatabase.SaveAssets();
                 Debug.Log("[Settings] BATCH OK, scene saved");
             }
@@ -40,8 +44,8 @@ namespace VXR.EditorTools
         {
             var menu = Object.FindFirstObjectByType<SettingsMenu>(FindObjectsInactive.Include);
             bool made = menu == null;
-            if (!made && menu.transform.Find("Settings Canvas/Panel/Movement Button") == null)
-            {   // an older menu without the movement / vignette switches: build it fresh
+            if (!made && !SettingsMenu.HasCurrentLook(menu))
+            {   // an older menu (before the worn look): build it fresh
                 Undo.DestroyObjectImmediate(menu.gameObject);
                 menu = null; made = true;
             }
