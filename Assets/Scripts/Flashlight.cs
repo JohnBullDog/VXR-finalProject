@@ -37,6 +37,20 @@ namespace VXR
         public AudioClip onClick;
         public AudioClip offClick;
 
+        [Header("Close-up glare")]
+        [Tooltip("Eases the beam down when it's pointed at something close (like your eyes adapting), so labels and " +
+                 "paper don't white out up close. Full brightness at and beyond Full Brightness Distance.")]
+        public bool closeRangeCompensation = true;
+        [Tooltip("At this distance (metres) and further, the beam is at full brightness. Closer than this, it's dimmed " +
+                 "so the lit surface stays about as bright as it would be here. Raise it if close things still white out.")]
+        public float fullBrightnessDistance = 2.2f;
+        [Tooltip("The beam never drops below this fraction of its brightness, however close.")]
+        [Range(0.01f, 1f)] public float minCloseBrightness = 0.04f;
+        [Tooltip("How fast the beam adapts (higher = quicker).")]
+        public float adaptSpeed = 12f;
+        [Tooltip("What the close-range check can hit (the player's own body and hands are ignored).")]
+        public LayerMask closeRangeLayers = ~0;
+
         [Header("Quest cost")]
         [Tooltip("Realtime shadows from the beam. Looks much better in the dark; turn off if the frame rate dips.")]
         public bool castShadows = true;
@@ -62,6 +76,8 @@ namespace VXR
         /// </summary>
         [System.NonSerialized] public float flicker = 1f;
         float _beamIntensity = -1f;
+        float _closeScale = 1f;
+        readonly RaycastHit[] _hits = new RaycastHit[8];
 
         void Awake()
         {
@@ -169,9 +185,41 @@ namespace VXR
             if (beam != null)
             {
                 if (_beamIntensity < 0f) _beamIntensity = beam.intensity;
-                beam.intensity = _beamIntensity * Mathf.Clamp01(flicker);
+                float target = closeRangeCompensation && IsOn ? CloseRangeScale() : 1f;
+                _closeScale = Mathf.Lerp(_closeScale, target, 1f - Mathf.Exp(-adaptSpeed * Time.deltaTime));
+                beam.intensity = _beamIntensity * Mathf.Clamp01(flicker) * _closeScale;
             }
             if (IsHolstered) FollowHolster();
+        }
+
+        /// <summary>
+        /// How much to dim the beam for the nearest thing in front of it: a point light falls off with distance², so
+        /// scaling by (distance / fullBrightnessDistance)² keeps a close surface as bright as one at that distance.
+        /// </summary>
+        float CloseRangeScale()
+        {
+            if (fullBrightnessDistance <= 0f) return 1f;
+            var t = beam.transform;
+            // a thin cone-ish probe: a small sphere so the edge of a record or a hand-held label still counts
+            int n = Physics.SphereCastNonAlloc(t.position, 0.03f, t.forward, _hits, fullBrightnessDistance,
+                                               closeRangeLayers, QueryTriggerInteraction.Ignore);
+            float nearest = fullBrightnessDistance;
+            for (int i = 0; i < n; i++)
+            {
+                var c = _hits[i].collider;
+                if (c == null || c.transform.IsChildOf(transform) || IsPlayerBody(c)) continue;
+                float d = _hits[i].distance > 0f ? _hits[i].distance : 0.01f;
+                if (d < nearest) nearest = d;
+            }
+            float k = nearest / fullBrightnessDistance;
+            return Mathf.Max(minCloseBrightness, k * k);
+        }
+
+        Unity.XR.CoreUtils.XROrigin _origin;
+        bool IsPlayerBody(Collider c)
+        {
+            if (_origin == null) _origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            return _origin != null && c.transform.IsChildOf(_origin.transform);
         }
 
         void FollowHolster()

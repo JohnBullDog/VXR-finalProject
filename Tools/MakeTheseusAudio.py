@@ -61,11 +61,11 @@ X = lambda name, *a: ("sfx", name) + a
 
 # ------------------------------------------------------------------ the lines (from docs/voice-script.md)
 # Locations are the ones the scene builder uses (Assets/Editor/Story/TheseusStoryBuilder.cs).
-LOC_E1 = "on the metal cabinet by the doorway to the hall"
+LOC_E1 = "on the server rack by the doorway to the hall"
 LOC_E2 = "in the rubble by the door you came in"
 LOC_E3 = "on top of the tall server rack by the windows"
-LOC_T2 = "on the low crate under the windows, near the entrance"
-LOC_T3 = "on the cabinet under the windows, halfway down the hall"
+LOC_T2 = "on the low white crate under the windows, near the entrance"
+LOC_T3 = "on the waiting chairs under the windows, halfway down the hall"
 
 FILES = {
     # ---------------- screen voice-overs (muxed into the prompt videos)
@@ -77,9 +77,9 @@ FILES = {
                  ("HANDLER", "The intake log is on the table. Play it.")],
     "VO_P2": [("HANDLER", "Noted. Next, the recovery team's recording. Also on the table."), P(2.5),
               X("static", 0.4), ("WHISPER", "You've been asked to listen. Listen to me, then. I left you something " + LOC_E1 + ". Wrapped, like a present."), X("static", 0.3)],
-    "VO_P3": [("HANDLER", "The access log isn't on the table. There's a row of waiting chairs halfway down the hall. It's on the wooden crate beside them. Get it and play it.")],
+    "VO_P3": [("HANDLER", "The access log isn't on the table. Halfway down the hall, there's a row of waiting chairs under the windows. It's on the low wooden pallet across the hall from them. Get it and play it.")],
     "VO_P4": [("HANDLER", "Carpenter's dictation. The recorder is on the table. Play it.")],
-    "VO_P5": [("HANDLER", "Last item. The termination order is in the back storage room, through the door behind the unit, next to the old computer. "
+    "VO_P5": [("HANDLER", "Last item. The termination order is in the back storage room, through the door behind the unit, on top of the drawer. "
                           "Bring it here and play it.")],
     "VO_ES1": [X("static", 0.5), ("WHISPER", "In the rubble, by the door you came in. Go on. It's only the truth."), X("static", 0.4)],
     "VO_ES2": [X("static", 0.5), ("WHISPER", "High up, on the rack by the windows. One more, and you'll know what the iron is for."), X("static", 0.6),
@@ -211,6 +211,41 @@ FILES = {
                         ("THESEUS", "He left a thread. I remember it now. To the water. It can't follow us across the water."), X("water", 5)],
     "END_Escape_After": [("CARPENTER", "And he walked out of the labyrinth, because someone left him a thread.")],
 }
+
+# ---------------- real voice acting
+# T(role, take[, start, end]): a recorded take from Tools/voice_takes/<take>.wav (optionally only start..end seconds),
+# given the role's processing like a spoken line.
+# Files listed here use the takes instead of the generated lines above; a file whose take is missing keeps its generated lines.
+TAKES_DIR = os.path.join(ROOT, "Tools", "voice_takes")
+T = lambda role, take, start=0.0, end=None: ("take", role, take, start, end)
+TAKES = {
+    "VO_Intro": [T("HANDLER", "HANDLER_P1_Intake")],
+    "VO_P2": [T("HANDLER", "HANDLER_P2")] + FILES["VO_P2"][1:],          # the entity's whisper after it stays
+    "VO_P3": [T("HANDLER", "HANDLER_P3")],
+    "VO_P4": [T("HANDLER", "HANDLER_P4")],
+    "VO_P5": [T("HANDLER", "HANDLER_P5")],
+    "VO_P3_After": [T("HANDLER", "HANDLER_P3_After")],
+    "VO_P4_After": [T("HANDLER", "HANDLER_P4_After")],
+    "VO_React_E1": [T("HANDLER", "HANDLER_React_E1")],
+    "VO_React_E2": [T("HANDLER", "HANDLER_React_E2")],
+    "VO_React_T1": [T("HANDLER", "HANDLER_React_T1")],
+    "VO_React_T2": [T("HANDLER", "HANDLER_React_T2")],
+    "VO_Handler_Pulled": [T("HANDLER", "HANDLER_Pulled")],
+    "VO_Handler_Wait": [T("HANDLER", "HANDLER_Wait")],
+    "VO_Handler_BackOnTrack": [T("HANDLER", "HANDLER_BackOnTrack")],
+    "REC_C1_IntakeLog": [T("CLERK", "CLERK_C1_IntakeLog"), X("paper")],
+    "REC_C4_CarpenterNotes": [X("click"), T("CARPENTER", "CARPENTER_C4_Dictation41"), X("click")],
+    "REC_C5_TerminationOrder": [T("HANDLER", "HANDLER_C5_TerminationOrder")],
+    "REC_T1_Thread": [T("CARPENTER", "CARPENTER_T1_Thread")],
+    "REC_T2_Theseus": [X("tools"), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_a", 0, 48.0),
+                       X("clank"), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_a", 48.0), P(0.8),         # [a tool clatters]
+                       ("THESEUS", "Theseus."), P(0.6), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_b")],
+    "END_Silenced": [T("HANDLER", "HANDLER_End_Silenced")] + FILES["END_Silenced"][1:],
+    "END_Silenced_HandlerReply": [T("HANDLER", "HANDLER_End_Complete")],   # "Assessment complete." from the C5 take
+}
+for _name, _segs in TAKES.items():
+    if all(os.path.exists(os.path.join(TAKES_DIR, s[2] + ".wav")) for s in _segs if s[0] == "take"):
+        FILES[_name] = _segs
 VO_FILES = {k for k in FILES if k.startswith("VO_Intro") or k.startswith("VO_P") and not k.endswith("_After") or k.startswith("VO_ES") or k.startswith("VO_TS")}
 
 
@@ -261,6 +296,36 @@ def comb(x, ms, fb=0.5):
 
 def norm(x, peak=0.9):
     return x / (np.max(np.abs(x)) + 1e-9) * peak
+
+# Every voice line (generated or an actor's take) is levelled to the same loudness: the speech level the generated
+# voices have always had (-19 dB RMS over the frames that have speech in them), so recorded takes, which have big
+# peaks and sound quiet when matched by peak, play as loud as the TTS. A limiter keeps the peaks under the ceiling.
+VOICE_LEVEL_DB = -19.0
+CEILING = 0.95
+
+def speech_db(x):
+    n = int(0.05 * SR)
+    f = x[:len(x) // n * n].reshape(-1, n)
+    if len(f) == 0: return -99.0
+    r = np.sqrt((f ** 2).mean(1) + 1e-12)
+    a = r[20 * np.log10(r) > -45]
+    return 20 * np.log10(np.sqrt((a ** 2).mean())) if len(a) else -99.0
+
+def limit(x, ceiling=CEILING, release_ms=80):
+    """Peak limiter: turns the signal down around peaks above the ceiling (5 ms lookahead, smooth release)."""
+    a = np.abs(x)
+    look = int(0.005 * SR)
+    pk = np.array([a[max(0, i - look): i + look + 1].max() for i in range(0, len(a), look)])
+    g = np.minimum(1.0, ceiling / (pk + 1e-9))
+    rel = np.exp(-look / (release_ms / 1000 * SR))
+    for i in range(1, len(g)): g[i] = min(g[i], 1 - (1 - g[i - 1]) * rel)
+    for i in range(len(g) - 2, -1, -1): g[i] = min(g[i], 1 - (1 - g[i + 1]) * rel)
+    gain = np.interp(np.arange(len(x)), np.arange(len(g)) * look, g)
+    return np.clip(x * gain, -ceiling, ceiling)
+
+def level(x, db=VOICE_LEVEL_DB):
+    """One voice line at the common voice loudness."""
+    return limit(x * 10 ** ((db - speech_db(x)) / 20))
 
 def process(x, kind, kokoro=False):
     if kind == "computer":
@@ -465,8 +530,9 @@ def read_wav(path):
         x = np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x)
     return x
 
-def write_wav(path, x, peak=0.9):
-    x = norm(x, peak)
+def write_wav(path, x, peak=0.9, keep_level=False):
+    """keep_level: leave the level as it is (voice files, already levelled), only pulling peaks under the ceiling."""
+    x = limit(x) if keep_level else norm(x, peak)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
@@ -517,14 +583,19 @@ def main():
         for s in segs:
             if s[0] == "pause": parts.append(np.zeros(int(s[1] * SR)))
             elif s[0] == "sfx": parts.append(sfx(s[1], *s[2:]))
+            elif s[0] == "take":
+                x = read_wav(os.path.join(TAKES_DIR, s[2] + ".wav"))
+                x = trim(x[int(s[3] * SR): None if s[4] is None else int(s[4] * SR)])
+                parts.append(level(process(x, ROLES[s[1]][3]))); parts.append(np.zeros(int(0.25 * SR)))
             else:
                 sid = speech[f"{s[0]}|{s[1]}"]
                 x = trim(read_wav(os.path.join(TMP, sid + ".wav")))
-                parts.append(norm(process(x, ROLES[s[0]][3], kokoro=sid in kokoro_ids), 0.8)); parts.append(np.zeros(int(0.25 * SR)))
+                parts.append(level(process(x, ROLES[s[0]][3], kokoro=sid in kokoro_ids))); parts.append(np.zeros(int(0.25 * SR)))
         x = np.concatenate([np.zeros(int(0.15 * SR))] + parts + [np.zeros(int(0.3 * SR))])
         dest = os.path.join(VO if name in VO_FILES else OUT, name + ".wav")
-        write_wav(dest, x)
-        print(f"{name}: {len(x) / SR:.1f} s{'  (screen)' if name in VO_FILES else ''}")
+        voiced = any(s[0] == "take" or s[0] in ROLES for s in segs)   # sound-effect-only files keep peak normalising
+        write_wav(dest, x, keep_level=voiced)
+        print(f"{name}: {len(x) / SR:.1f} s, speech {speech_db(x):.1f} dB{'  (screen)' if name in VO_FILES else ''}")
     if not only:
         write_wav(os.path.join(OUT, "MUSIC_OutOfOrder.wav"), music(), 0.7)
         print("MUSIC_OutOfOrder")

@@ -60,6 +60,22 @@ namespace VXR.Story
 
         IEnumerator TrackBegin()
         {
+            // the computer stays quiet until the player comes up to the table (or sits down)
+            var area = startArea != null ? startArea : computer != null ? computer.transform : null;
+            if (area != null && startWithinMetres > 0f)
+            {
+                Debug.Log("[Story] tracks: waiting for the player to reach the table", trackStory);
+                while (!Seat.PlayerIsSeated)
+                {
+                    var cam = Camera.main;
+                    if (cam != null)
+                    {
+                        var d = cam.transform.position - area.position; d.y = 0f;
+                        if (d.magnitude <= startWithinMetres) break;
+                    }
+                    yield return null;
+                }
+            }
             if (trackStory.startDelay > 0) yield return new WaitForSeconds(trackStory.startDelay);
             Debug.Log("[Story] tracks: intro", trackStory);
             onStepStarted.Invoke("Intro");
@@ -90,8 +106,7 @@ namespace VXR.Story
             if (_idle >= trackStory.idleReminderSeconds) { _idle = 0f; StartCoroutine(HandlerSays(trackStory.idleReminder)); }
         }
 
-        float _hintIdle;
-        bool _hinting, _hintSetting, _hintSettingKnown, _hintNow;
+        bool _hinting, _hintSetting, _hintSettingKnown;
 
         /// <summary>The next record of track <paramref name="t"/> (the one that moves it on), if it's out in the room; else null.</summary>
         public RecordData NextRecord(int t)
@@ -118,32 +133,26 @@ namespace VXR.Story
             return false;
         }
 
-        // after fireflyHintSeconds of waiting without a record played, a swarm gathers around the next record of every
-        // track (each track's swarm has its own slight tint). A swarm scatters while its record is held; all scatter
-        // when a record goes on the turntable, and the wait starts over. Picking up any record restarts the wait.
+        // only on request: switching the firefly hint on (pause menu) while the story is waiting for a record sends a
+        // swarm to the next record of every track (each track's swarm has its own slight tint). A swarm scatters while
+        // its record is held; all scatter when a record goes on the turntable, and they don't come back by themselves:
+        // switch the hint off and on again for another. Switched on at any other time (or already on at the start), nothing.
         void UpdateFireflyHint()
         {
             if (fireflies == null || fireflies.Length == 0) return;
             bool setting = GameSettings.FireflyHints;
-            // just switched on in the Settings Menu: the player is stuck now, so they come straight away
-            if (setting && !_hintSetting && _hintSettingKnown) _hintNow = true;
-            if (!setting) _hintNow = false;
+            bool switchedOn = setting && !_hintSetting && _hintSettingKnown;
             _hintSetting = setting; _hintSettingKnown = true;
-            if (_state != State.WaitingForRecord || !setting)   // off in the Settings Menu by default
+            if (_state != State.WaitingForRecord || !setting)
             {
-                _hintIdle = 0f;
                 if (_hinting) { _hinting = false; foreach (var f in fireflies) if (f != null) f.Hide(); }
                 return;
             }
             if (!_hinting)
             {
-                if (_records.Any(Held)) { _hintIdle = 0f; return; }                // busy with a record
-                if (computer != null && computer.IsPlaying) return;                 // the prompt is still playing
-                _hintIdle += Time.deltaTime;
-                if (_hintNow) { _hintIdle = fireflyHintSeconds; _hintNow = false; }
-                if (_hintIdle < fireflyHintSeconds) return;
+                if (!switchedOn) return;
                 _hinting = true;
-                Debug.Log($"[Story] no record for {fireflyHintSeconds:0} s: fireflies gather at the next record of each track", this);
+                Debug.Log("[Story] firefly hint switched on: fireflies gather at the next record of each track", this);
             }
             for (int t = 0; t < fireflies.Length; t++)
             {
@@ -323,6 +332,16 @@ namespace VXR.Story
                 // the line (handler + footsteps) plays from the computer while he comes through the blinks
                 StartCoroutine(HandlerSays(e.line));
                 yield return agent.Silence(this);
+                if (GameSettings.AvoidGuns)
+                {
+                    // content option: no shot. Fade from his walk-up to the cell: last meal, execution order on the TV
+                    if (e.gameOver) onGameOver.Invoke(); else onEnding.Invoke();
+                    if (fader != null) yield return fader.FadeOut(gunFreeFadeSeconds);
+                    OrientationTV.Epilogue = new OrientationTV.EpilogueRequest
+                        { label = e.screenLabel, title = e.screenTitle, text = e.screenText, restartScene = gameObject.scene.name };
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(gunFreeEpilogueScene);
+                    yield break;
+                }
                 agentShot = agent.cutToBlack && fader != null;
             }
             else if (e.speaker == EndingSpeaker.Robot && robot != null)
@@ -350,7 +369,7 @@ namespace VXR.Story
                 SoundVolume.PlayAt(e.afterFade, at, 1f, SoundKind.Voices);
                 yield return new WaitForSeconds(e.afterFade.length);
             }
-            ShowEndMenu(e.gameOver);
+            ShowEndMenu(e.gameOver, e.screenLabel, e.screenTitle, e.screenText);
         }
     }
 }

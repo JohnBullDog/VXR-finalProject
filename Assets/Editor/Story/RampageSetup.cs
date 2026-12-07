@@ -30,6 +30,29 @@ namespace VXR.EditorTools.Story
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         }
 
+        /// <summary>Like Batch, but only reports (Logs/vxr_rampage_dryrun.txt); the scene isn't saved.</summary>
+        public static void DryRunBatch()
+        {
+            int code = 0;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/Scenes/Hallway.unity");
+                string r; try { r = Run(); } catch (System.Exception e) { r = e.Message; }
+                // what stands between the robot and the window beside the player
+                var rb = Object.FindFirstObjectByType<StoryRobot>(FindObjectsInactive.Include);
+                var box = new Bounds(new Vector3(-2.6f, rb.transform.position.y + 0.9f, 24.1f), new Vector3(3.8f, 1.6f, 3.6f));
+                var found = Physics.OverlapBox(box.center, box.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(c => !c.transform.IsChildOf(rb.transform))
+                    .Select(c => $"{c.name} [{c.GetType().Name}] center {c.bounds.center:F2} size {c.bounds.size:F2} static={c.gameObject.isStatic} rb={(c.attachedRigidbody != null)}")
+                    .Distinct();
+                r += "\nobstacles between the robot and the left window:\n  " + string.Join("\n  ", found);
+                r += $"\nrobot at {rb.transform.position:F2}";
+                System.IO.File.WriteAllText("Logs/vxr_rampage_dryrun.txt", r);
+            }
+            catch (System.Exception e) { Debug.LogError(e); code = 1; }
+            EditorApplication.Exit(code);
+        }
+
         public static void Batch()
         {
             int code = 0;
@@ -105,25 +128,51 @@ namespace VXR.EditorTools.Story
                 float cz = (c.z0 + c.z1) / 2f;
                 var runUp = new Vector3(glassX - outward.x * 1.3f, floorY, cz);   // the leap clip peaks about 1.3 m after take-off
                 var p = FindPath(robot, robot.transform.position, runUp, playerAt);
-                log.AppendLine($"  column z {c.z0:F2}..{c.z1:F2}: " + (p == null ? "no clear run" : $"path {Length(p):F1} m"));
-                if (p != null && (best == null || Length(p) < Length(best))) { best = p; col = c; }
+                bool ahead = cz > playerAt.z + 0.3f;   // in front of the seated player, so they see the whole break-out
+                log.AppendLine($"  column z {c.z0:F2}..{c.z1:F2}{(ahead ? " (in front of the player)" : "")}: " +
+                               (p == null ? (Clear(robot, runUp) ? "no clear run" : "run-up spot blocked") : $"path {Length(p):F1} m"));
+                // prefer a column the player can see from the bench; among those (or if none), the shortest run
+                bool bestAhead = best != null && (col.z0 + col.z1) / 2f > playerAt.z + 0.3f;
+                if (p != null && (best == null || (ahead && !bestAhead) || (ahead == bestAhead && Length(p) < Length(best)))) { best = p; col = c; }
+            }
+            log.AppendLine("floor map (. room for the robot, # blocked, P player, R robot):" + Map(robot, floorY, playerAt));
+
+            // ---- the window beside the player: it charges sideways (never at the player) and ploughs through the
+            // crates in the way, which are knocked flying as it reaches them (RobotRampage.knockAside)
+            var knock = new List<Rigidbody>();
+            var beside = colBounds.Where(c => (c.z0 + c.z1) / 2f > playerAt.z - 0.2f)
+                                  .OrderBy(c => Mathf.Abs((c.z0 + c.z1) / 2f - playerAt.z)).ToList();
+            if (beside.Count > 0)
+            {
+                var c = beside[0];
+                float cz = (c.z0 + c.z1) / 2f;
+                var start = robot.transform.position;
+                var p1 = new Vector3(start.x + outward.x * 1.45f, floorY, start.z - 0.2f);    // out from behind the table, sideways
+                var runUp = new Vector3(glassX - outward.x * 1.3f, floorY, cz);
+                var lane = new List<Vector3> { start, p1, runUp };
+                var holeFloor = new Vector3(glassX, floorY, cz);
+                var props = LaneProps(robot, new[] { start, p1, runUp, holeFloor }, floorY, winGo);
+                if (props != null)
+                {
+                    best = lane; col = c;
+                    foreach (var go in props)
+                    {
+                        var flags = GameObjectUtility.GetStaticEditorFlags(go);
+                        GameObjectUtility.SetStaticEditorFlags(go, flags & ~(StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.NavigationStatic));
+                        foreach (var mc in go.GetComponents<MeshCollider>()) { Undo.RecordObject(mc, "Rampage"); mc.convex = true; }
+                        var rb = go.GetComponent<Rigidbody>(); if (rb == null) rb = Undo.AddComponent<Rigidbody>(go);
+                        rb.isKinematic = true; rb.mass = 12f; rb.interpolation = RigidbodyInterpolation.Interpolate;
+                        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                        knock.Add(rb);
+                    }
+                    log.AppendLine($"run: at the window beside the player (column z {c.z0:F2}..{c.z1:F2}), ploughing through " +
+                                   (knock.Count == 0 ? "nothing" : string.Join(", ", knock.Select(k => k.name))));
+                }
+                else log.AppendLine("the window beside the player is blocked by something it can't knock aside; using the clear run");
             }
             if (best == null)
             {
-                // a map of where the robot fits (. clear, # blocked, P player, R robot), to see what's in the way
-                var map = new System.Text.StringBuilder().AppendLine();
-                for (float z = 27f; z >= 19f; z -= Cell)
-                {
-                    for (float x = -4.4f; x <= 2.0f; x += Cell)
-                    {
-                        var p = new Vector3(x, floorY, z);
-                        char ch = Vector2.Distance(new Vector2(x, z), new Vector2(playerAt.x, playerAt.z)) < 0.25f ? 'P'
-                                : Vector2.Distance(new Vector2(x, z), new Vector2(robot.transform.position.x, robot.transform.position.z)) < 0.15f ? 'R'
-                                : Clear(robot, p, Vector2.Distance(new Vector2(x, z), new Vector2(robot.transform.position.x, robot.transform.position.z)) < 1.4f ? 0.16f : 0.3f) ? '.' : '#';
-                        map.Append(ch);
-                    }
-                    map.AppendLine($"  z {z:F1}");
-                }
+                var map = new System.Text.StringBuilder().Append(Map(robot, floorY, playerAt));
                 var rp = robot.transform.position;
                 for (float dx = -1.4f; dx <= 1.41f; dx += 0.2f)
                 {
@@ -199,11 +248,13 @@ namespace VXR.EditorTools.Story
                 var g = new GameObject("Point " + (i + 1)).transform;
                 g.SetParent(pathRoot, false); g.position = p; return g;
             }).ToArray();
+            rampage.knockAside = knock.ToArray();
+            rampage.knockSound = Clip("SFX_RobotClank"); if (rampage.knockSound == null) rampage.knockSound = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scene/Robot_Clank.wav");
             rampage.outward = outward;
             rampage.holePoint = new Vector3(glassX, col.y0 + 0.05f, cz0);   // feet just over the sill
             rampage.groundY = GroundOutside(hole + outward * 2.5f, floorY - 4f);
             rampage.streetDir = Vector3.back;
-            rampage.roar = Clip("SFX_RobotRoar");
+            rampage.roar = Clip("SFX_RobotScream") ?? Clip("SFX_RobotRoar");
             rampage.runSteps = Clip("SFX_RobotRun");
             var audioGo = robot.transform.Find("Rampage Audio")?.gameObject;
             if (audioGo == null)
@@ -483,11 +534,85 @@ namespace VXR.EditorTools.Story
             m.renderQueue = (int)RenderQueue.Transparent;
         }
 
+        /// <summary>
+        /// The loose props (crates, boxes, small devices) in the robot's lane, and anything stacked on them. Null if the
+        /// lane is blocked by something that can't be knocked aside (furniture over 1.3 m, walls, the table, the bench).
+        /// </summary>
+        static List<GameObject> LaneProps(StoryRobot robot, Vector3[] lane, float floorY, GameObject window)
+        {
+            var hits = new HashSet<Collider>();
+            for (int i = 1; i < lane.Length; i++)
+            {
+                float r = i == 1 ? 0.2f : 0.38f;   // it squeezes out from behind the table, then barrels through
+                int n = Mathf.CeilToInt(Vector3.Distance(lane[i - 1], lane[i]) / 0.1f);
+                for (int k = 0; k <= n; k++)
+                {
+                    var p = Vector3.Lerp(lane[i - 1], lane[i], k / (float)n);
+                    foreach (var c in Physics.OverlapCapsule(p + Vector3.up * (0.08f + r), p + Vector3.up * 1.8f, r, ~0, QueryTriggerInteraction.Ignore))
+                        hits.Add(c);
+                }
+            }
+            var props = new List<GameObject>();
+            foreach (var c in hits)
+            {
+                if (c.transform.IsChildOf(robot.transform) || c is CharacterController || c.gameObject == window) continue;
+                if (_seat != null && _seat.Contains(c)) continue;
+                if (c.GetComponentInParent<RecordData>() != null) continue;
+                if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) continue;
+                var b = c.bounds;
+                if (b.min.y < floorY - 0.15f) continue;                         // floor, walls: not in the lane (the capsule clears the floor)
+                if (b.size.y > 1.3f || Mathf.Max(b.size.x, b.size.z) > 1.4f)
+                {
+                    Debug.Log($"[Rampage] lane blocked by {c.name} ({b.size:F2})");
+                    return null;
+                }
+                if (c.GetComponent<Renderer>() == null) continue;
+                props.Add(c.gameObject);
+            }
+            // whatever sits on a knocked prop goes with it
+            for (bool added = true; added;)
+            {
+                added = false;
+                foreach (var c in Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
+                {
+                    if (props.Contains(c.gameObject) || c.GetComponent<Renderer>() == null) continue;
+                    var b = c.bounds;
+                    if (b.size.y > 1.3f || Mathf.Max(b.size.x, b.size.z) > 1.4f) continue;
+                    if (props.Any(p => { var pb = p.GetComponent<Collider>().bounds;
+                                         return Mathf.Abs(b.min.y - pb.max.y) < 0.08f && b.min.x < pb.max.x && b.max.x > pb.min.x && b.min.z < pb.max.z && b.max.z > pb.min.z; }))
+                    { props.Add(c.gameObject); added = true; }
+                }
+            }
+            return props;
+        }
+
+        /// <summary>Where the robot fits (. clear, # blocked, P player, R robot), seen from above, +z up the page.</summary>
+        static string Map(StoryRobot robot, float floorY, Vector3 playerAt)
+        {
+            var map = new System.Text.StringBuilder().AppendLine();
+            for (float z = 27f; z >= 19f; z -= Cell)
+            {
+                for (float x = -4.4f; x <= 2.0f; x += Cell)
+                {
+                    var p = new Vector3(x, floorY, z);
+                    char ch = Vector2.Distance(new Vector2(x, z), new Vector2(playerAt.x, playerAt.z)) < 0.25f ? 'P'
+                            : Vector2.Distance(new Vector2(x, z), new Vector2(robot.transform.position.x, robot.transform.position.z)) < 0.15f ? 'R'
+                            : Clear(robot, p, Vector2.Distance(new Vector2(x, z), new Vector2(robot.transform.position.x, robot.transform.position.z)) < 1.4f ? 0.16f : 0.3f) ? '.' : '#';
+                    map.Append(ch);
+                }
+                map.AppendLine($"  z {z:F1}");
+            }
+            return map.ToString();
+        }
+
         // ------------------------------------------------------------------ path finding
 
         const float Cell = 0.2f;
 
         /// <summary>Grid search over the floor for a route with room for the robot's body; keeps away from the player's seat.</summary>
+        /// <summary>Why the last <see cref="FindPath"/> failed.</summary>
+        internal static string LastFail;
+
         internal static List<Vector3> FindPath(StoryRobot robot, Vector3 from, Vector3 to, Vector3 player, int maxCells = 60)
         {
             float y = from.y;
@@ -502,6 +627,7 @@ namespace VXR.EditorTools.Story
                 clear[c] = ok; return ok;
             }
             var goal = C(to);
+            LastFail = "the end point itself isn't clear";
             if (!Ok(goal)) return null;
             // start where it stands (its chair is right behind it; it squeezes out sideways, so it's let off tighter there)
             float Radius(Vector3 p) => Vector2.Distance(new Vector2(p.x, p.z), new Vector2(from.x, from.z)) < 1.4f ? 0.16f : 0.3f;
@@ -526,7 +652,16 @@ namespace VXR.EditorTools.Story
                     prev[nb] = c; q.Enqueue(nb);
                 }
             }
-            if (!prev.ContainsKey(goal)) return null;
+            if (!prev.ContainsKey(goal))
+            {
+                var near = prev.Keys.OrderBy(k => (k - goal).sqrMagnitude).First();
+                var np = P(near); var dir = (to - np); dir.y = 0;
+                var probe = np + dir.normalized * Cell;
+                var blockers = Physics.OverlapCapsule(probe + Vector3.up * 0.42f, probe + Vector3.up * 1.75f, 0.3f, ~0, QueryTriggerInteraction.Ignore)
+                                      .Where(c => !c.transform.IsChildOf(robot.transform) && c.attachedRigidbody == null).Select(c => c.name);
+                LastFail = $"got as close as {np:F2} ({Vector3.Distance(np, to):F1} m short); next step blocked by {string.Join(", ", blockers)}";
+                return null;
+            }
             var cells = new List<Vector2Int>();
             for (var c = goal; ; c = prev[c]) { cells.Add(c); if (prev[c] == c) break; }
             cells.Reverse();
@@ -567,6 +702,7 @@ namespace VXR.EditorTools.Story
             {
                 if (c.transform.IsChildOf(robot.transform) || c.attachedRigidbody != null || c is CharacterController) continue;
                 if (_seat != null && _seat.Contains(c)) continue;
+                if (c.bounds.max.y < feet.y + 0.3f) continue;   // rubble and planks on the floor: it steps over them
                 return false;
             }
             // and floor under it

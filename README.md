@@ -50,6 +50,21 @@ If you fall under the map or leave the building, you're put back at the hall ent
 | [Quest performance](docs/quest-performance.md) | Budgets, settings, what to turn off if the frame rate dips |
 | [Troubleshooting](docs/troubleshooting.md) | Known gotchas and how they were solved |
 
+## Use of generative AI
+
+This course permits generative AI with attribution (CSE 4433/6433 syllabus, *AI Policy: Permitted in This Course with Attribution*).
+
+> The author acknowledges the use of Claude (Anthropic) in the preparation of this assignment for writing and debugging
+> Unity C# scripts and editor tools, Blender export scripts, project documentation, and converting the author's story
+> into the voice script (`docs/voice-script.md`).
+>
+> The author also acknowledges the use of Kokoro, an open-source AI text-to-speech model, to generate placeholder and
+> remaining voice lines (`Tools/kokoro_say.py`, `Tools/MakeTheseusAudio.py`).
+
+Where AI was used is also recorded in the commit history: commits made with Claude end with a
+`Co-Authored-By: Claude` line (`git log --grep="Co-Authored-By: Claude"`). The game concept, story, level design and
+direction are the author's own. Teammates who used AI tools in their own contributions should add their own statement here.
+
 ## Repository layout
 
 ```

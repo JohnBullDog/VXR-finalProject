@@ -30,15 +30,15 @@ namespace VXR.EditorTools.Story
         {
             new Rec { key = "C1", title = "Intake Log - Unit T",         audio = "REC_C1_IntakeLog",         xz = new Vector2(-0.12f, 22.98f), where = "the table" },
             new Rec { key = "C2", title = "Recovery - Team 2 Bodycam",   audio = "REC_C2_SceneRecording",    xz = new Vector2(-0.14f, 23.50f), where = "the table" },
-            new Rec { key = "C3", title = "Access Log - Core",           audio = "REC_C3_AccessLog",         xz = new Vector2(0.90f, 17.00f),  where = "the wooden crate beside the waiting chairs, halfway down the hall" },
+            new Rec { key = "C3", title = "Access Log - Core",           audio = "REC_C3_AccessLog",         xz = new Vector2(0.90f, 17.00f),  where = "the low wooden pallet across the hall from the waiting chairs, halfway down the hall" },
             new Rec { key = "C4", title = "Carpenter - Dictation 41",    audio = "REC_C4_CarpenterNotes",    xz = new Vector2(0.10f, 23.62f),  where = "the table" },
-            new Rec { key = "C5", title = "Order - Termination",         audio = "REC_C5_TerminationOrder",  xz = new Vector2(-0.90f, 29.80f), where = "the back storage room, next to the old computer" },
-            new Rec { key = "E1", title = "A Gift for the Family",       audio = "REC_E1_AGiftForTheFamily", xz = new Vector2(1.90f, 21.10f),  where = "the metal cabinet by the doorway to the hall (on the way to Comply 3)" },
+            new Rec { key = "C5", title = "Order - Termination",         audio = "REC_C5_TerminationOrder",  xz = new Vector2(-0.99f, 31.70f), where = "the back storage room, on top of the drawer against the back wall" },
+            new Rec { key = "E1", title = "A Gift for the Family",       audio = "REC_E1_AGiftForTheFamily", xz = new Vector2(1.90f, 21.10f),  where = "the server rack by the doorway to the hall (on the way to Comply 3)" },
             new Rec { key = "E2", title = "He Paid",                     audio = "REC_E2_HePaid",            xz = new Vector2(-0.50f, 5.50f),  where = "the rubble by the entrance" },
             new Rec { key = "E3", title = "What the Iron Is For",        audio = "REC_E3_WhatTheIronIsFor",  xz = new Vector2(-3.30f, 11.10f), where = "the top of the tall server rack by the windows" },
-            new Rec { key = "T1", title = "Thread",                      audio = "REC_T1_Thread",            xz = new Vector2(-2.30f, 26.00f), where = "the server cabinet by the storage-room door (on the way to Comply 5)" },
-            new Rec { key = "T2", title = "Theseus",                     audio = "REC_T2_Theseus",           xz = new Vector2(-3.70f, 8.10f),  where = "the low crate under the windows, near the entrance" },
-            new Rec { key = "T3", title = "Forgive Me",                  audio = "REC_T3_ForgiveMe",         xz = new Vector2(-3.80f, 14.70f), where = "the cabinet under the windows, halfway down the hall" },
+            new Rec { key = "T1", title = "Thread",                      audio = "REC_T1_Thread",            xz = new Vector2(-2.30f, 26.00f), where = "the server rack by the storage-room door (on the way to Comply 5)" },
+            new Rec { key = "T2", title = "Theseus",                     audio = "REC_T2_Theseus",           xz = new Vector2(-3.70f, 8.10f),  where = "the low white crate under the windows, near the entrance" },
+            new Rec { key = "T3", title = "Forgive Me",                  audio = "REC_T3_ForgiveMe",         xz = new Vector2(-3.80f, 14.70f), where = "the waiting chairs under the windows, halfway down the hall" },
         };
 
         [MenuItem("VXR/Story/Theseus/Build Theseus Story In Open Scene", false, 30)]
@@ -60,6 +60,34 @@ namespace VXR.EditorTools.Story
                 Debug.Log("[Theseus] " + result);
                 if (!ok) code = 1;
                 else { EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets(); Debug.Log("[Theseus] BATCH OK, scene saved"); }
+            }
+            catch (System.Exception e) { Debug.LogError("[Theseus] failed: " + e); code = 1; }
+            EditorApplication.Exit(code);
+        }
+
+        /// <summary>
+        /// Updates only the "where it is" text (record descriptions in the scene, StoryRecord notes) from the
+        /// Records table, without rebuilding or moving anything.
+        /// Unity.exe -batchmode -quit -projectPath . -executeMethod VXR.EditorTools.Story.TheseusStoryBuilder.RefreshLocationTextBatch
+        /// </summary>
+        public static void RefreshLocationTextBatch()
+        {
+            int code = 0;
+            try
+            {
+                var scene = EditorSceneManager.OpenScene("Assets/Scenes/Hallway.unity");
+                int n = 0;
+                var data = Object.FindObjectsByType<RecordData>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                foreach (var r in Records)
+                {
+                    var sr = AssetDatabase.LoadAssetAtPath<StoryRecord>($"{Dir}/Records/{r.key} {r.title}.asset");
+                    if (sr != null) { sr.notes = $"Placeholder text-to-speech ({r.audio}.wav). Lies on {r.where}."; EditorUtility.SetDirty(sr); }
+                    foreach (var d in data.Where(d => d.name == $"Record {r.key} - {r.title}"))
+                    { d.description = r.where; EditorUtility.SetDirty(d); n++; }
+                }
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
+                Debug.Log($"[Theseus] location text refreshed on {n} records");
             }
             catch (System.Exception e) { Debug.LogError("[Theseus] failed: " + e); code = 1; }
             EditorApplication.Exit(code);
@@ -146,7 +174,8 @@ namespace VXR.EditorTools.Story
                     },
                     // the AAD agent comes through the blinks of the lights (VXR > Story > Set Up Agent And Lights Out)
                     ending = new TrackEnding { name = "Ending: Silenced", line = A("END_Silenced"), speaker = EndingSpeaker.Computer, fadeSeconds = 1.5f, gameOver = true,
-                                               agentSilences = true },
+                                               agentSilences = true,
+                                               screenLabel = EndingScreens.Silenced.label, screenTitle = EndingScreens.Silenced.title, screenText = EndingScreens.Silenced.text },
                 },
                 new StoryTrack
                 {
@@ -160,7 +189,8 @@ namespace VXR.EditorTools.Story
                     },
                     ending = new TrackEnding { name = "Ending: Rampage", line = A("END_Rampage_Line"), speaker = EndingSpeaker.Robot,
                                                robotAnimation = "Stand", robotBreaksOut = true,   // out through the window (RobotRampage)
-                                               afterFade = A("END_Rampage_After"), fadeSeconds = 1.5f, gameOver = true },
+                                               afterFade = A("END_Rampage_After"), fadeSeconds = 1.5f, gameOver = true,
+                                               screenLabel = EndingScreens.Rampage.label, screenTitle = EndingScreens.Rampage.title, screenText = EndingScreens.Rampage.text },
                 },
                 new StoryTrack
                 {
@@ -175,7 +205,8 @@ namespace VXR.EditorTools.Story
                     ending = new TrackEnding { name = "Ending: Escape", line = A("END_Escape_Line"), speaker = EndingSpeaker.Robot,
                                                robotAnimation = "Stand", afterFade = A("END_Escape_After"), fadeSeconds = 3f, gameOver = false,
                                                flickerLightsSeconds = 1.6f,     // "the lights flicker hard"
-                                               robotClearsWay = true },        // shoves the table out of the side hallway (EscapeWay)
+                                               robotClearsWay = true,          // shoves the table out of the side hallway (EscapeWay)
+                                               screenLabel = EndingScreens.Theseus.label, screenTitle = EndingScreens.Theseus.title, screenText = EndingScreens.Theseus.text },
                 },
             };
             EditorUtility.SetDirty(story);
@@ -190,7 +221,7 @@ namespace VXR.EditorTools.Story
         }
 
         /// <summary>Drops the disc onto whatever is under (x, z), lying on the surface, label side up.</summary>
-        static string PlaceOnSurface(GameObject go, Mesh mesh, Vector2 xz, List<GameObject> ignore)
+        internal static string PlaceOnSurface(GameObject go, Mesh mesh, Vector2 xz, List<GameObject> ignore)
         {
             Vector3 s = Vector3.Scale(mesh.bounds.size, go.transform.localScale);
             Vector3 n = s.x <= s.y && s.x <= s.z ? Vector3.right : s.y <= s.z ? Vector3.up : Vector3.forward;   // disc's face normal (local)
@@ -239,7 +270,9 @@ namespace VXR.EditorTools.Story
                 if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                 if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             }
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            // paper is ~73% white and matte, so the flashlight held close doesn't white the label out
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f, 1f));
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
             EditorUtility.SetDirty(m);
             return m;
         }

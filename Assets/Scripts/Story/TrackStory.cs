@@ -101,5 +101,13 @@ namespace VXR.Story
         public float fadeSeconds = 2.5f;
         [Tooltip("Counts as a game over on the end menu (otherwise it's an ending).")]
         public bool gameOver;
+
+        [Header("End screen")]
+        [Tooltip("Small line above the title, e.g. ENDING 1 / 3. Empty = none.")]
+        public string screenLabel;
+        [Tooltip("The ending's title on the end screen. Empty = GAME OVER / THE END.")]
+        public string screenTitle;
+        [Tooltip("The closing passage under the title.")]
+        [TextArea(3, 8)] public string screenText;
     }
 }
