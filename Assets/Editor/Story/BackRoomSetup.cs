@@ -27,7 +27,7 @@ namespace VXR.EditorTools
         const string RootName = "Back Room Dressing";
 
         // the room (Unity world): walls' inner faces, from BackRoomSurvey
-        const float MinX = -4.40f, MaxX = 2.20f, MinZ = 26.67f, MaxZ = 32.15f;
+        const float MinX = -4.40f, MaxX = 1.92f, MinZ = 26.67f, MaxZ = 32.15f;   // MaxX: the wall that closes the side doorway (Wall_01.017 (2))
         const float Gap = 0.03f;   // from the wall
 
         static readonly StringBuilder Log = new StringBuilder();
@@ -36,10 +36,15 @@ namespace VXR.EditorTools
         [MenuItem("VXR/Story/Dress Back Room")]
         public static void Menu()
         {
-            EditorSceneManager.OpenScene(ScenePath);
+            if (EditorSceneManager.GetActiveScene().path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                EditorSceneManager.OpenScene(ScenePath);
+            }
             Dress();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-            EditorUtility.DisplayDialog("Back room", Log + "\nSave the scene, then VXR > Bake Lighting.", "OK");
+            Lightmapping.BakeAsync();
+            EditorUtility.DisplayDialog("Back room", Log + "\nThe lighting is baking now. Save the scene when it's done.", "OK");
         }
 
         public static void Batch()
@@ -140,11 +145,17 @@ namespace VXR.EditorTools
                 c.transform.SetPositionAndRotation(src.position + new Vector3(0f, 0f, dz), src.rotation);
             }
 
+            // ---- the mannequin: just inside the glass door, to the left of the way in and facing it, so walking in brings
+            // the player within reach and it falls on them; after that it moves about the room while unseen
+            float doorLeft = -1.87f;   // Door_01.002's left edge
+            var mannequin = Mannequin(hallway, root, new Vector3(Mathf.Max(doorLeft - 0.3f, Bounds(crate3).max.x + 0.3f), floor, 27.45f),
+                                      new Vector3(-0.9f, floor, 27.0f));
+
             // ---- debris on the floor: planks, blocks and concrete chunks, mostly near the walls
             var rng = new System.Random(41);
             var debris = new[] { "Plankwood", "Block", "Concrete" }
                 .SelectMany(p => hallway.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith(p)).Take(12)).ToList();
-            var keepOut = new List<Bounds> { Bounds(drawer), Bounds(desk), Bounds(stool), Bounds(rack1),
+            var keepOut = new List<Bounds> { Bounds(drawer), Bounds(desk), Bounds(stool), Bounds(rack1), Bounds(mannequin),
                                             new Bounds(new Vector3(-1.04f, floor, 27.6f), new Vector3(2.0f, 2f, 2.0f)) };   // the way in
             int placed = 0;
             for (int i = 0; i < 60 && placed < 14; i++)
@@ -160,6 +171,10 @@ namespace VXR.EditorTools
                 d.name = src.name + " (back room)";
                 d.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * src.transform.rotation;
                 Put(d, p);
+                var db2 = Bounds(d);
+                if (Physics.OverlapBox(db2.center + Vector3.up * 0.02f, db2.extents * 0.9f)   // landed on a pallet or in a wall: skip it
+                           .Any(c => !c.transform.IsChildOf(d.transform) && c.bounds.max.y > floor + 0.02f))
+                { Object.DestroyImmediate(d); continue; }
                 placed++;
             }
             Note($"debris pieces: {placed}");
@@ -200,6 +215,70 @@ namespace VXR.EditorTools
                 mc.sharedMesh = r.GetComponent<MeshFilter>().sharedMesh;
             }
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic);
+            return go;
+        }
+
+        const string MannequinDir = "Assets/Environment/BackRoom/Mannequin";
+        const string MannequinAudio = "Assets/Story/BackRoom/Audio";
+
+        /// <summary>The mannequin (one of the downloaded set, exported alone from Blender), with CreepyMannequin.</summary>
+        static GameObject Mannequin(GameObject hallway, Transform root, Vector3 at, Vector3 faceToward)
+        {
+            var mi = (ModelImporter)AssetImporter.GetAtPath(MannequinDir + "/Mannequin.fbx");
+            if (mi.materialImportMode != ModelImporterMaterialImportMode.None || mi.importAnimation)
+            {
+                mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importAnimation = false;
+                mi.importCameras = false; mi.importLights = false;
+                mi.SaveAndReimport();
+            }
+            var fabricTex = (TextureImporter)AssetImporter.GetAtPath(MannequinDir + "/Textures/Set_03_Fabric_Diffuse.jpg");
+            if (fabricTex.maxTextureSize != 1024) { fabricTex.maxTextureSize = 1024; fabricTex.SaveAndReimport(); }
+
+            Material Mat(string name, Color color, float smooth, Texture tex)
+            {
+                string path = $"{MannequinDir}/{name}.mat";
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (!m) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
+                m.SetColor("_BaseColor", color); m.SetTexture("_BaseMap", tex); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", 0f);
+                EditorUtility.SetDirty(m);
+                return m;
+            }
+            var plastic = Mat("M_Mannequin_Plastic", new Color(0.05f, 0.05f, 0.055f), 0.72f, null);
+            var fabric = Mat("M_Mannequin_Fabric", new Color(0.62f, 0.6f, 0.58f), 0.15f,
+                             AssetDatabase.LoadAssetAtPath<Texture>(MannequinDir + "/Textures/Set_03_Fabric_Diffuse.jpg"));
+            AssetDatabase.SaveAssets();
+
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(MannequinDir + "/Mannequin.fbx");
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(model, root);
+            go.name = "Mannequin";
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                // slots in the order Blender exported them: plastic body/shoes, then the outfit
+                r.sharedMaterials = r.sharedMaterials.Select((_, i) => i == 0 ? plastic : fabric).ToArray();
+                GameObjectUtility.SetStaticEditorFlags(r.gameObject, 0);   // it moves: lit by the light probes
+                r.receiveGI = ReceiveGI.LightProbes;
+                r.lightProbeUsage = LightProbeUsage.BlendProbes;
+                r.shadowCastingMode = ShadowCastingMode.On;
+            }
+            GameObjectUtility.SetStaticEditorFlags(go, 0);
+            var dir = new Vector3(faceToward.x - at.x, 0f, faceToward.z - at.z);
+            go.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            go.transform.position = at;
+            var b = Bounds(go);
+            go.transform.position += Vector3.up * (at.y - b.min.y);
+
+            var cm = go.AddComponent<VXR.Story.CreepyMannequin>();
+            cm.area = new Bounds(new Vector3((MinX + MaxX) / 2f, at.y, (MinZ + MaxZ) / 2f), new Vector3(MaxX - MinX, 4f, MaxZ - MinZ));   // the whole room
+            var door = Find(hallway, "Door_01.002");   // the glass door into the room: seen through
+            cm.seeThrough = door ? door.GetComponentsInChildren<Collider>() : new Collider[0];
+            var audio = new GameObject("Sound").AddComponent<AudioSource>();
+            audio.transform.SetParent(go.transform, false);
+            audio.transform.localPosition = Vector3.up * 0.9f;
+            audio.playOnAwake = false; audio.spatialBlend = 1f; audio.rolloffMode = AudioRolloffMode.Linear;
+            audio.minDistance = 1f; audio.maxDistance = 16f; audio.dopplerLevel = 0f;
+            cm.sound = audio;
+            cm.fallClip = AssetDatabase.LoadAssetAtPath<AudioClip>(MannequinAudio + "/SFX_MannequinFall.wav");
+            Note($"mannequin at {Bounds(go).center:F2}, size {Bounds(go).size:F2}, fall sound {(cm.fallClip ? "ok" : "MISSING")}, see-through {cm.seeThrough.Length}");
             return go;
         }
 
