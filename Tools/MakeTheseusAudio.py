@@ -240,6 +240,15 @@ TAKES = {
     "REC_T2_Theseus": [X("tools"), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_a", 0, 48.0),
                        X("clank"), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_a", 48.0), P(0.8),         # [a tool clatters]
                        ("THESEUS", "Theseus."), P(0.6), T("CARPENTER_LIVE", "CARPENTER_T2_Theseus_b")],
+    # Carpenter's three takes; everyone else keeps the generated lines (_t3 indices: see "REC_T3_ForgiveMe" above).
+    # CARPENTER_T3_ForgiveMe: "Theseus... I'm sorry. I'm so sorry. Forgive me." 1.7-9.5 s, "...Confirm." ~12.7 s,
+    # "Mara?..." ~22 s then his last breath to the end (the two quiet sounds at ~18 and ~20 s are left out).
+    "REC_T3_ForgiveMe": FILES["REC_T3_ForgiveMe"][0:4] + [T("CARPENTER_LIVE", "CARPENTER_T3_AriMara")]
+                        + FILES["REC_T3_ForgiveMe"][5:7] + [T("CARPENTER_LIVE", "CARPENTER_T3_GiveThemBack")]
+                        + FILES["REC_T3_ForgiveMe"][8:10] + [T("CARPENTER_LIVE", "CARPENTER_T3_ForgiveMe", 1.2, 10.5)]
+                        + FILES["REC_T3_ForgiveMe"][11:14] + [T("CARPENTER_LIVE", "CARPENTER_T3_ForgiveMe", 11.8, 14.2)]
+                        + FILES["REC_T3_ForgiveMe"][15:17] + [T("CARPENTER_LIVE", "CARPENTER_T3_ForgiveMe", 21.0)]
+                        + FILES["REC_T3_ForgiveMe"][18:],
     "END_Silenced": [T("HANDLER", "HANDLER_End_Silenced")] + FILES["END_Silenced"][1:],
     "END_Silenced_HandlerReply": [T("HANDLER", "HANDLER_End_Complete")],   # "Assessment complete." from the C5 take
 }

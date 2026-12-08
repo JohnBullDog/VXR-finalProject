@@ -13,7 +13,7 @@ other characters and are given only as cues.
 | 1 | Dictation 41 | **Recorded**, in the game (dictaphone clicks added around it) |
 | 2 | Thread | **Recorded**, in the game (the actor reworded parts of it; that take is kept) |
 | 3 | Theseus | **Recorded**, in the game (tool sounds and the mid-story clank added; Theseus's "...Theseus." is still the generated voice) |
-| 4 | Forgive me | **Not done.** Still the generated voice. Needs all five lines below |
+| 4 | Forgive me | **Recorded**, in the game (three takes: `CARPENTER_T3_AriMara`, `_GiveThemBack`, and `_ForgiveMe` for lines 3–5; the other voices are still generated) |
 | 5 | Escape ending | **Not done.** Still the generated voice. One line |
 
 The takes are kept in `Tools/voice_takes/` and built into the game by `Tools/MakeTheseusAudio.py` (the `TAKES` table).
@@ -62,7 +62,7 @@ That's your name. Theseus. Say it back to me.
 
 [laughing, choked up] There he is.
 
-## 4. Forgive me (`REC_T3_ForgiveMe`): NOT RECORDED YET
+## 4. Forgive me (`REC_T3_ForgiveMe`)
 [Theseus's memory of the night Carpenter died. Heard through iron, in the room.]
 
 > *ARI [distant, wrong]: Daddy? Daddy, it's cold in here.*
