@@ -114,7 +114,7 @@ namespace VXR.EditorTools
 
             var android = NamedBuildTarget.Android;
             PlayerSettings.companyName = "VXR";
-            PlayerSettings.productName = "VXR finalProject";
+            PlayerSettings.productName = "Recall";
             PlayerSettings.SetApplicationIdentifier(android, PackageId);
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
