@@ -95,7 +95,7 @@ namespace VXR
             {
                 // Enable ducking for the vehicle's engine audio.
                 // Vehicle movement and lighting remain unchanged.
-                AddDucking(vehicle.engine);
+                //AddDucking(vehicle.engine);
             }
         }
 

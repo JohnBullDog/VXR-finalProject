@@ -113,7 +113,12 @@ namespace VXR
             if (car) car.SetActive(on);
             if (engine && Application.isPlaying)
             {
-                if (on) { engine.time = Random.value * (engine.clip ? engine.clip.length : 0f); engine.Play(); }
+                if (on) { 
+                    // Randomize engine pitch for each passing vehicle
+                    engine.pitch = Random.Range(0.90f, 1.10f);
+                    engine.time = Random.value * (engine.clip ? engine.clip.length : 0f); 
+                    engine.Play(); 
+                }
                 else engine.Stop();
             }
         }
