@@ -29,7 +29,10 @@ namespace VXR
         public void Apply()
         {
             if (_src == null) _src = GetComponent<AudioSource>();
-            if (_src != null) VolumeBoost.Set(_src, volume * GameSettings.Volume(kind));
+            // Increase dialogue volume by 50%.
+            float voiceBoost = kind == SoundKind.Voices ? 2.0f : 1f;
+
+            if (_src != null) VolumeBoost.Set(_src, volume * GameSettings.Volume(kind)* voiceBoost);
         }
 
         /// <summary>Sets the kind of <paramref name="src"/>'s sounds, if it has a Sound Volume.</summary>
@@ -48,7 +51,9 @@ namespace VXR
             go.transform.position = position;
             var src = go.AddComponent<AudioSource>();
             src.clip = clip; src.spatialBlend = 1f;
-            VolumeBoost.Set(src, volume * GameSettings.Volume(kind));
+            // Increase standalone dialogue volume by 50%
+            float voiceBoost = kind == SoundKind.Voices ? 1.5f : 1f;
+            VolumeBoost.Set(src, volume * GameSettings.Volume(kind)* voiceBoost);
             src.Play();
             Object.Destroy(go, clip.length * (Time.timeScale < 0.01f ? 0.01f : Time.timeScale));
         }

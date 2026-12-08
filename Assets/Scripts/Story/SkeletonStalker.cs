@@ -255,9 +255,11 @@ namespace VXR.Story
             switch (outcome)
             {
                 case Outcome.Flashlight:
+                    // Gradually slow and fade the player's heartbeat
+                    StopHeartbeat(2.5f);
                     if (body != null && vanishClip != null) body.PlayOneShot(vanishClip);
                     yield return Fade(flashlightFadeSeconds, true);
-                    StopHeartbeat();
+                    //StopHeartbeat();
                     _distance = startDistance;
                     yield return new WaitForSeconds(Random.Range(resetDelay.x, resetDelay.y));
                     break;
@@ -739,7 +741,12 @@ namespace VXR.Story
             {
                 float fade = _hbFadeOverride >= 0f ? _hbFadeOverride : heartbeatFadeSeconds;
                 _hbVolume = Mathf.MoveTowards(_hbVolume, 0f, dt / Mathf.Max(0.05f, fade));
-                _hbUrgency = Mathf.MoveTowards(_hbUrgency, 0f, dt / (heartbeatFadeSeconds * 2f));
+                // Gradually reduce heartbeat pace after flashlight success
+                float slowdown = _hbFadeOverride == 2.5f
+                    ? 2.5f
+                    : heartbeatFadeSeconds * 2f;
+                //_hbUrgency = Mathf.MoveTowards(_hbUrgency, 0f, dt / (heartbeatFadeSeconds * 2f));
+                _hbUrgency = Mathf.MoveTowards(_hbUrgency, 0f, dt / Mathf.Max(0.05f, slowdown));
             }
             if (_hbVolume <= 0f) return;
             _hbNext -= dt;
